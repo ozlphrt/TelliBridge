@@ -121,4 +121,30 @@ describe('Duplicate ham skor ve matchpoints hesaplayıcı', () => {
     expect(calculateMatchpoints([620, 600, -100], 2)).toBe(0);
     expect(calculateMatchpoints([620, 620, 600], 0)).toBe(75);
   });
+
+  it('G1 iki sabit el (Deal A & Deal B) ham skorlarını doğru hesaplar', () => {
+    // Deal A: 4S exact (+620) vs 3NT -1 (-100)
+    expect(
+      calculateDuplicateScore({ level: 4, strain: 'S', declarer: 'N', vulnerability: 'NS', multiplier: 1, tricks: 10 })
+        .nsScore,
+    ).toBe(620);
+    expect(
+      calculateDuplicateScore({ level: 3, strain: 'NT', declarer: 'S', vulnerability: 'NS', multiplier: 1, tricks: 8 })
+        .nsScore,
+    ).toBe(-100);
+
+    // Deal B: 3NT exact (+600) / +1 (+630) vs 4S -1 (-100)
+    expect(
+      calculateDuplicateScore({ level: 3, strain: 'NT', declarer: 'S', vulnerability: 'NS', multiplier: 1, tricks: 9 })
+        .nsScore,
+    ).toBe(600);
+    expect(
+      calculateDuplicateScore({ level: 3, strain: 'NT', declarer: 'S', vulnerability: 'NS', multiplier: 1, tricks: 10 })
+        .nsScore,
+    ).toBe(630);
+    expect(
+      calculateDuplicateScore({ level: 4, strain: 'S', declarer: 'N', vulnerability: 'NS', multiplier: 1, tricks: 9 })
+        .nsScore,
+    ).toBe(-100);
+  });
 });
