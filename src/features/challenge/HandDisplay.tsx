@@ -77,7 +77,7 @@ export const HandDisplay: React.FC<HandDisplayProps> = ({
                 <span className="suit-count">({suitCards.length})</span>
               </div>
 
-              <div className="playing-fan">
+              <div className={`playing-fan ${suitCards.length >= 5 ? 'is-long-suit' : ''}`}>
                 {suitCards.length === 0 ? (
                   <span className="void-label">— şikan</span>
                 ) : (

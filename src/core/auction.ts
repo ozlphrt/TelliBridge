@@ -147,21 +147,38 @@ export function projectContract(
   }
   const parsed = typeof candidateCall === 'string' ? parseCallCode(candidateCall) : candidateCall;
   const actor = prefixState.nextSeat;
-  const pass1 = nextSeat(actor);
-  const pass2 = nextSeat(pass1);
-  const pass3 = nextSeat(pass2);
+  const extended: AuctionCall[] = [...auctionPrefix, { seat: actor, call: parsed }];
 
-  const extended: AuctionCall[] = [
-    ...auctionPrefix,
-    { seat: actor, call: parsed },
-    { seat: pass1, call: { type: 'pass' } },
-    { seat: pass2, call: { type: 'pass' } },
-    { seat: pass3, call: { type: 'pass' } },
-  ];
+  // Count consecutive trailing passes so 'Pass' appends only the exact passes needed to close the contract.
+  let trailingPasses = 0;
+  for (let i = extended.length - 1; i >= 0; i--) {
+    if (extended[i]!.call.type === 'pass') trailingPasses += 1;
+    else break;
+  }
+
+  let cursor = nextSeat(actor);
+  while (trailingPasses < 3) {
+    extended.push({ seat: cursor, call: { type: 'pass' } });
+    cursor = nextSeat(cursor);
+    trailingPasses += 1;
+  }
 
   const derived = deriveAuctionState(dealer, extended);
   if (derived.status !== 'completed' || !derived.finalContract) {
     throw new Error(`Aday çağrı (${formatCallCode(parsed)}) geçerli bir final kontrat üretmedi.`);
   }
   return derived.finalContract;
+}
+
+export function partnerSeat(seat: Seat): Seat {
+  switch (seat) {
+    case 'N':
+      return 'S';
+    case 'S':
+      return 'N';
+    case 'E':
+      return 'W';
+    case 'W':
+      return 'E';
+  }
 }

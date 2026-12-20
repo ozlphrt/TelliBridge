@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { G1_DEAL, G1_PUZZLE } from '../content/g1';
+import { G2A_DEAL, G2A_PUZZLE } from '../content/gameScenarios';
+import { S2_DEAL, S2_PUZZLE, S3_DEAL, S3_PUZZLE } from '../content/slamScenarios';
 import { deriveAuctionState, projectContract, validateAuction } from '../core/auction';
 import { parseCallCode } from '../core/cards';
 
@@ -50,5 +52,25 @@ describe('İhale kuralları ve deklaran seçimi', () => {
     ]);
     expect(check.valid).toBe(false);
     expect(check.errors.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Pass seçimi G2a, S2 ve S3 ihalelerini doğru deklaranla kapatır', () => {
+    const g2aPass = projectContract(G2A_DEAL.dealer, G2A_PUZZLE.auctionPrefix, 'Pass');
+    expect(g2aPass.level).toBe(3);
+    expect(g2aPass.strain).toBe('NT');
+    expect(g2aPass.declarer).toBe('S');
+    expect(g2aPass.openingLeader).toBe('W');
+
+    const s2Pass = projectContract(S2_DEAL.dealer, S2_PUZZLE.auctionPrefix, 'Pass');
+    expect(s2Pass.level).toBe(5);
+    expect(s2Pass.strain).toBe('S');
+    expect(s2Pass.declarer).toBe('S');
+    expect(s2Pass.openingLeader).toBe('W');
+
+    const s3Pass = projectContract(S3_DEAL.dealer, S3_PUZZLE.auctionPrefix, 'Pass');
+    expect(s3Pass.level).toBe(4);
+    expect(s3Pass.strain).toBe('NT');
+    expect(s3Pass.declarer).toBe('S');
+    expect(s3Pass.openingLeader).toBe('W');
   });
 });

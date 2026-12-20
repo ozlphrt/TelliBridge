@@ -1,28 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { SCENARIO_PACKAGES } from '../content/catalog';
 import { G1_DEAL, G1_PROFILE, G1_PUZZLE } from '../content/g1';
 import { validatePuzzlePackage } from '../content/schema';
 import { handHcp, handShape, validateDeal } from '../core/cards';
 
-describe('Kart bütünlüğü ve G1 paketi', () => {
-  it('G1 eli 52 benzersiz kart, koltuk başına 13 kart ve toplam 40 HCP içerir', () => {
-    const result = validateDeal(G1_DEAL);
-    expect(result.valid).toBe(true);
-    expect(result.errors).toEqual([]);
-    expect(result.totalHcp).toBe(40);
-    expect(G1_DEAL.hands.N).toHaveLength(13);
-    expect(G1_DEAL.hands.E).toHaveLength(13);
-    expect(G1_DEAL.hands.S).toHaveLength(13);
-    expect(G1_DEAL.hands.W).toHaveLength(13);
+describe('Kart bütünlüğü ve tüm 9 senaryo paketi', () => {
+  it('katalogda tam 9 özgün senaryo bulunur (G1, G2a, G2b, G3, S1, S2, S3, B1a, B1b)', () => {
+    const codes = SCENARIO_PACKAGES.map((p) => p.puzzle.code).sort();
+    expect(codes).toEqual(['B1a', 'B1b', 'G1', 'G2a', 'G2b', 'G3', 'S1', 'S2', 'S3']);
   });
+
+  it.each(SCENARIO_PACKAGES.map((pkg) => [pkg.puzzle.code, pkg] as const))(
+    '%s: 52 benzersiz kart, koltuk başına 13 kart, toplam 40 HCP, geçerli ihale ve pending_bridge_review',
+    (_code, pkg) => {
+      const dealCheck = validateDeal(pkg.deal);
+      expect(dealCheck.valid, dealCheck.errors.join(' | ')).toBe(true);
+      expect(dealCheck.totalHcp).toBe(40);
+      expect(pkg.deal.reviewStatus).toBe('pending_bridge_review');
+      expect(pkg.puzzle.reviewStatus).toBe('pending_bridge_review');
+
+      const pkgCheck = validatePuzzlePackage(pkg.deal, pkg.profile, pkg.puzzle);
+      expect(pkgCheck.valid, pkgCheck.errors.join(' | ')).toBe(true);
+    },
+  );
 
   it('G1 açıcı (Güney) dağılımı 4-4-2-3 ve puanı 14 HCP olmalıdır', () => {
     expect(handHcp(G1_DEAL.hands.S)).toBe(14);
     expect(handShape(G1_DEAL.hands.S)).toBe('4-4-2-3');
-  });
-
-  it('G1 el ve bulmaca pending_bridge_review olarak işaretlidir', () => {
-    expect(G1_DEAL.reviewStatus).toBe('pending_bridge_review');
-    expect(G1_PUZZLE.reviewStatus).toBe('pending_bridge_review');
   });
 
   it('G1 paketi şema doğrulamasından eksiksiz geçer', () => {
@@ -44,7 +48,7 @@ describe('Kart bütünlüğü ve G1 paketi', () => {
     expect(result.errors.some((e) => e.includes('Yinelenen'))).toBe(true);
   });
 
-  it('3♦ anlamı profilde evrensel değil, yalnızca G1 anlaşmasına özgü olarak açıklanır', () => {
+  it('3♦ anlamı G1 profilinde evrensel değil, yalnızca G1 anlaşmasına özgü olarak açıklanır', () => {
     expect(G1_PROFILE.scopeNote).toMatch(/evrensel/i);
     expect(G1_PROFILE.scopeNote).toMatch(/3♦/);
   });

@@ -1,25 +1,98 @@
-import React from 'react';
-import { G1_DEAL, G1_PROFILE, G1_PUZZLE, getG1PuzzleKey } from './content/g1';
+import React, { useCallback, useEffect, useState } from 'react';
+import { getPackageByCode, getPackageKey, pickNextPackage } from './content/catalog';
+import type { AttemptRecord, DraftState, ReviewQueueItem } from './core/types';
 import { ChallengeScreen } from './features/challenge/ChallengeScreen';
 import { SuitIcon } from './features/challenge/SuitIcon';
+import { HomeScreen } from './features/home/HomeScreen';
 import { useOnlineStatus, useServiceWorker } from './pwa/registerSw';
+import { clearAllData, listAllDrafts, listAttempts, listReviewQueue } from './storage/db';
+
+function parseHashCode(): string | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#/, '').trim();
+  if (!raw) return null;
+  const found = getPackageByCode(raw);
+  return found ? found.puzzle.code : null;
+}
 
 export const App: React.FC = () => {
   const isOnline = useOnlineStatus();
   const { updateAvailable, offlineReady, applyUpdate } = useServiceWorker();
 
+  const [activeCode, setActiveCode] = useState<string | null>(() => parseHashCode());
+  const [drafts, setDrafts] = useState<DraftState[]>([]);
+  const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
+  const [reviewQueue, setReviewQueue] = useState<ReviewQueueItem[]>([]);
+
+  const refreshSummary = useCallback(() => {
+    void Promise.all([listAllDrafts(), listAttempts(), listReviewQueue()])
+      .then(([d, a, r]) => {
+        setDrafts(d);
+        setAttempts(a);
+        setReviewQueue(r);
+      })
+      .catch(() => {
+        // Ignore storage errors
+      });
+  }, []);
+
+  useEffect(() => {
+    refreshSummary();
+  }, [refreshSummary]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setActiveCode(parseHashCode());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const openScenario = (code: string) => {
+    window.location.hash = code;
+    setActiveCode(code);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const goHome = () => {
+    if (window.location.hash) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    setActiveCode(null);
+    refreshSummary();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleClearAll = async () => {
+    await clearAllData();
+    refreshSummary();
+  };
+
+  const activePkg = activeCode ? getPackageByCode(activeCode) : undefined;
+  const completedKeys = new Set(attempts.map((a) => a.puzzleKey));
+  const nextPkg = activePkg
+    ? pickNextPackage(activePkg.puzzle.code, completedKeys, reviewQueue)
+    : undefined;
+
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-brand">
+        <button
+          type="button"
+          className="app-brand-btn"
+          onClick={goHome}
+          aria-label="Ana ekrana dön: Briç Karar Laboratuvarı"
+        >
           <span className="brand-mark" aria-hidden="true">
             <SuitIcon suit="S" size={22} className="brand-spade" />
           </span>
-          <div className="brand-text">
+          <span className="brand-text">
             <span className="brand-title">Briç Karar Laboratuvarı</span>
-            <span className="brand-sub">G1 • Zon Kararı</span>
-          </div>
-        </div>
+            <span className="brand-sub">
+              {activePkg ? `${activePkg.puzzle.code} • ${activePkg.puzzle.topic}` : '9 Senaryo • Turnuva Pratiği'}
+            </span>
+          </span>
+        </button>
 
         <div className="status-pills">
           <span
@@ -40,16 +113,30 @@ export const App: React.FC = () => {
         </div>
       ) : null}
 
-      <ChallengeScreen
-        deal={G1_DEAL}
-        profile={G1_PROFILE}
-        puzzle={G1_PUZZLE}
-        puzzleKey={getG1PuzzleKey()}
-      />
+      {activePkg ? (
+        <ChallengeScreen
+          deal={activePkg.deal}
+          profile={activePkg.profile}
+          puzzle={activePkg.puzzle}
+          puzzleKey={getPackageKey(activePkg)}
+          nextScenarioLabel={nextPkg ? `Sonraki: ${nextPkg.puzzle.code} →` : undefined}
+          onNextScenario={nextPkg ? () => openScenario(nextPkg.puzzle.code) : undefined}
+          onGoHome={goHome}
+          onDataChanged={refreshSummary}
+        />
+      ) : (
+        <HomeScreen
+          drafts={drafts}
+          attempts={attempts}
+          reviewQueue={reviewQueue}
+          onOpenScenario={openScenario}
+          onClearAllData={handleClearAll}
+        />
+      )}
 
       <footer className="app-footer">
         <p>
-          Yalnızca G1 dikey dilimi etkindir. G2/G3, küçük şilem ve büyük şilem senaryoları bu dilim birlikte test edildikten sonra eklenecektir.
+          Tüm 9 senaryo taslak aşamasındadır ve Mehmet’in briç incelemesini beklemektedir.
         </p>
         <p className="footer-meta">
           Hesap yok • Sunucu yok • Tüm veriler bu cihazda saklanır • Gerçek turnuva yüzdesi üretilmez.

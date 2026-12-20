@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { projectContract } from '../../core/auction';
-import { formatCallTr, SEAT_LABEL_TR } from '../../core/cards';
+import { nextSeat, partnerSeat, projectContract } from '../../core/auction';
+import { formatCallTr, SEAT_LABEL_TR, VULNERABILITY_LABEL_TR } from '../../core/cards';
 import { CALL_GRADE_LABEL_TR, REASONING_GRADE_LABEL_TR } from '../../core/evaluation';
 import { calculateDuplicateScore, formatSignedScore } from '../../core/scoring';
 import type { CallGrade, Deal, EvaluationResult, Puzzle, ReasoningGrade } from '../../core/types';
@@ -13,6 +13,10 @@ interface DetailedExplanationProps {
   evaluation: EvaluationResult;
   privateNote: string;
   attemptCount: number;
+  queuedForReview: boolean;
+  nextScenarioLabel?: string;
+  onNextScenario?: () => void;
+  onGoHome: () => void;
   onRetry: () => void;
   onClearData: () => Promise<void>;
 }
@@ -35,11 +39,19 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
   evaluation,
   privateNote,
   attemptCount,
+  queuedForReview,
+  nextScenarioLabel,
+  onNextScenario,
+  onGoHome,
   onRetry,
   onClearData,
 }) => {
   const [showAllHands, setShowAllHands] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const partner = partnerSeat(puzzle.actingSeat);
+  const leftOpp = nextSeat(puzzle.actingSeat);
+  const rightOpp = nextSeat(partner);
 
   const chosenLabels = puzzle.rationaleOptions
     .filter((opt) => evaluation.selectedReasonIds.includes(opt.id))
@@ -51,7 +63,10 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
       <section className="detail-card decision-eval-card" aria-label="Karar anında bilinenler ve değerlendirme">
         <div className="section-eyebrow">1. Bölüm • Karar Anında Bilinenler</div>
         <h2 className="detail-heading-inline">
-          Değerlendirme: <span className="inline-bid-pill"><CallBadge call={evaluation.chosenCall} iconSize={18} /></span>
+          Değerlendirme:{' '}
+          <span className="inline-bid-pill">
+            <CallBadge call={evaluation.chosenCall} iconSize={18} />
+          </span>
         </h2>
 
         <div className="grade-row">
@@ -73,6 +88,16 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
             </span>
           </div>
         </div>
+
+        {queuedForReview ? (
+          <div className="queue-notice" role="status">
+            Bu senaryo, gerekçeyi veya çağrıyı pekiştirmek için <strong>Tekrar kuyruğu</strong>’na eklendi.
+          </div>
+        ) : (
+          <div className="queue-notice is-mastered" role="status">
+            Harika! Hem çağrı hem gerekçe temel unsurları kapsıyor.
+          </div>
+        )}
 
         <p className="detail-lead">
           <SuitText text={evaluation.decisionSummary} />
@@ -124,8 +149,8 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
         </p>
 
         <HandDisplay
-          title="Kuzey — Ortağın Eli (13 kart)"
-          cards={deal.hands.N}
+          title={`${SEAT_LABEL_TR[partner]} — Ortağın Eli (13 kart)`}
+          cards={deal.hands[partner]}
           showStats
           variant="partner"
         />
@@ -144,15 +169,15 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
         {showAllHands ? (
           <div className="opponents-grid">
             <HandDisplay
-              title="Batı (Rakip)"
-              cards={deal.hands.W}
+              title={`${SEAT_LABEL_TR[leftOpp]} (Rakip)`}
+              cards={deal.hands[leftOpp]}
               showStats
               compact
               variant="opponent"
             />
             <HandDisplay
-              title="Doğu (Rakip)"
-              cards={deal.hands.E}
+              title={`${SEAT_LABEL_TR[rightOpp]} (Rakip)`}
+              cards={deal.hands[rightOpp]}
               showStats
               compact
               variant="opponent"
@@ -172,7 +197,11 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
                 <div className="comparison-head">
                   <h3 className="comparison-title-inline">
                     <CallBadge call={spec.callCode} iconSize={19} />
-                    <span>{formatCallTr(spec.callCode) === spec.title.split(' ')[0] ? ' Kontratı' : ` — ${spec.title}`}</span>
+                    <span>
+                      {formatCallTr(spec.callCode) === spec.title.split(' ')[0]
+                        ? ' Kontratı'
+                        : ` — ${spec.title}`}
+                    </span>
                   </h3>
                   <span className="comparison-target">Hedef: {spec.targetTricks} löve</span>
                 </div>
@@ -220,7 +249,9 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
                 </dl>
 
                 <div className="outcomes-list">
-                  <div className="outcomes-title">Koşullu duplicate ham skorlar (K-G zonda, kontursuz)</div>
+                  <div className="outcomes-title">
+                    Koşullu duplicate ham skorlar ({VULNERABILITY_LABEL_TR[deal.vulnerability].split(' • ')[0]})
+                  </div>
                   {spec.outcomes.map((outcome) => {
                     const score = calculateDuplicateScore({
                       level: projected.level,
@@ -263,23 +294,33 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
           <strong>Briç incelemesi bekliyor (Mehmet için notlar):</strong>
           <ul>
             {puzzle.reviewAssumptionsForReviewer.map((item, idx) => (
-              <li key={idx}>{item}</li>
+              <li key={idx}>
+                <SuitText text={item} />
+              </li>
             ))}
           </ul>
         </div>
 
         <div className="detail-actions">
-          <button type="button" className="btn-primary" onClick={onRetry}>
+          {onNextScenario ? (
+            <button type="button" className="btn-primary" onClick={onNextScenario}>
+              {nextScenarioLabel ?? 'Sonraki senaryo →'}
+            </button>
+          ) : null}
+          <button type="button" className="btn-secondary" onClick={onRetry}>
             Tekrar dene
           </button>
-          <span className="attempt-count">
-            Bu cihazda kaydedilen deneme: <strong>{attemptCount}</strong>
-          </span>
+          <button type="button" className="btn-secondary" onClick={onGoHome}>
+            Ana ekran
+          </button>
         </div>
+        <span className="attempt-count">
+          Bu senaryoda kaydedilen deneme: <strong>{attemptCount}</strong>
+        </span>
 
         <div className="ios-tip-box">
           <strong>iPhone / Safari’de yüklemek için:</strong> Paylaş simgesine dokun →{' '}
-          <em>Ana Ekrana Ekle</em> seç. İlk çevrimiçi açılıştan sonra bu alıştırma çevrimdışı da çalışır.
+          <em>Ana Ekrana Ekle</em> seç. İlk çevrimiçi açılıştan sonra tüm senaryolar çevrimdışı da çalışır.
         </div>
 
         <div className="reset-area">
@@ -293,7 +334,7 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
             </button>
           ) : (
             <div className="confirm-reset-row">
-              <span>Tüm denemeler ve taslak bu cihazdan silinsin mi?</span>
+              <span>Tüm denemeler, taslaklar ve tekrar kuyruğu bu cihazdan silinsin mi?</span>
               <div className="confirm-reset-btns">
                 <button
                   type="button"

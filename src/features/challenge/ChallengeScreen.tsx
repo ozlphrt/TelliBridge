@@ -1,17 +1,31 @@
 import React, { useEffect, useState } from 'react';
 import { evaluateDecision } from '../../core/evaluation';
-import type { AgreementProfile, Deal, DraftState, Puzzle } from '../../core/types';
-import { clearAllData, clearDraft, listAttempts, loadDraft, saveAttempt, saveDraft } from '../../storage/db';
+import type { AgreementProfile, Deal, DraftState, Puzzle, ReviewQueueItem } from '../../core/types';
+import {
+  clearAllData,
+  clearDraft,
+  listAttempts,
+  loadDraft,
+  removeReviewItem,
+  saveAttempt,
+  saveDraft,
+  upsertReviewItem,
+} from '../../storage/db';
 import { BridgeTable } from './BridgeTable';
 import { DecisionPanel } from './DecisionPanel';
 import { DetailedExplanation } from './DetailedExplanation';
 import { HintCard } from './HintCard';
+import { SuitText } from './SuitIcon';
 
 interface ChallengeScreenProps {
   deal: Deal;
   profile: AgreementProfile;
   puzzle: Puzzle;
   puzzleKey: string;
+  nextScenarioLabel?: string;
+  onNextScenario?: () => void;
+  onGoHome: () => void;
+  onDataChanged: () => void;
 }
 
 function emptyDraft(puzzleKey: string): DraftState {
@@ -31,15 +45,23 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
   profile,
   puzzle,
   puzzleKey,
+  nextScenarioLabel,
+  onNextScenario,
+  onGoHome,
+  onDataChanged,
 }) => {
   const [hydrated, setHydrated] = useState(false);
   const [draft, setDraft] = useState<DraftState>(() => emptyDraft(puzzleKey));
   const [attemptCount, setAttemptCount] = useState(0);
-  const [activeAttemptId, setActiveAttemptId] = useState<number | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [showPlayerStats, setShowPlayerStats] = useState(false);
 
   useEffect(() => {
+    setHydrated(false);
+    setDraft(emptyDraft(puzzleKey));
+    setAgreementOpen(false);
+    setShowPlayerStats(false);
+
     let active = true;
     Promise.all([loadDraft(puzzleKey), listAttempts(puzzleKey)])
       .then(([savedDraft, attempts]) => {
@@ -48,9 +70,6 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
           setDraft(savedDraft);
         }
         setAttemptCount(attempts.length);
-        if (attempts.length > 0 && savedDraft?.stage === 'hint') {
-          setActiveAttemptId(attempts[attempts.length - 1]?.id ?? null);
-        }
       })
       .catch(() => {
         // Keep in-memory state if storage fails
@@ -69,9 +88,11 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
         ...updater(prev),
         updatedAt: new Date().toISOString(),
       };
-      void saveDraft(next).catch(() => {
-        // Best-effort persistence
-      });
+      void saveDraft(next)
+        .then(() => onDataChanged())
+        .catch(() => {
+          // Best-effort persistence
+        });
       return next;
     });
   };
@@ -119,20 +140,44 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
       evaluation,
     }));
 
-    void saveAttempt({
-      puzzleKey,
-      timestamp: new Date().toISOString(),
-      chosenCall: draft.chosenCall,
-      selectedReasons: [...draft.selectedReasons],
-      privateNote: draft.privateNote,
-      callGrade: evaluation.callGrade,
-      reasoningGrade: evaluation.reasoningGrade,
-      hintsUsed: 1,
-      revealedDetail: false,
-    })
-      .then((id) => {
-        setActiveAttemptId(id);
+    const callWeak = evaluation.callGrade !== 'tercih_edilen';
+    const reasoningWeak = evaluation.reasoningGrade !== 'temel_unsurlari_kapsiyor';
+
+    const reviewPromise =
+      callWeak || reasoningWeak
+        ? upsertReviewItem({
+            puzzleKey,
+            puzzleId: puzzle.id,
+            puzzleCode: puzzle.code,
+            topic: puzzle.topic,
+            skillTags: puzzle.skillTags,
+            reason:
+              callWeak && reasoningWeak
+                ? 'call_and_reasoning'
+                : reasoningWeak
+                  ? 'reasoning_only'
+                  : 'call_only',
+            updatedAt: new Date().toISOString(),
+          } satisfies ReviewQueueItem)
+        : removeReviewItem(puzzleKey);
+
+    void Promise.all([
+      saveAttempt({
+        puzzleKey,
+        timestamp: new Date().toISOString(),
+        chosenCall: draft.chosenCall,
+        selectedReasons: [...draft.selectedReasons],
+        privateNote: draft.privateNote,
+        callGrade: evaluation.callGrade,
+        reasoningGrade: evaluation.reasoningGrade,
+        hintsUsed: 1,
+        revealedDetail: false,
+      }),
+      reviewPromise,
+    ])
+      .then(() => {
         setAttemptCount((c) => c + 1);
+        onDataChanged();
       })
       .catch(() => {
         // Ignore storage errors
@@ -144,26 +189,23 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
       ...prev,
       stage: 'revealed',
     }));
-    // Mark latest attempt count accurately; attempt record already saved on submit
-    if (activeAttemptId !== null) {
-      setActiveAttemptId(null);
-    }
   };
 
   const handleRetry = () => {
     const fresh = emptyDraft(puzzleKey);
     setDraft(fresh);
-    setActiveAttemptId(null);
-    void clearDraft(puzzleKey).catch(() => {
-      // Ignore
-    });
+    void clearDraft(puzzleKey)
+      .then(() => onDataChanged())
+      .catch(() => {
+        // Ignore
+      });
   };
 
   const handleClearData = async () => {
     await clearAllData();
     setDraft(emptyDraft(puzzleKey));
     setAttemptCount(0);
-    setActiveAttemptId(null);
+    onDataChanged();
   };
 
   if (!hydrated) {
@@ -174,19 +216,32 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
     );
   }
 
+  const queuedForReview =
+    draft.evaluation !== null &&
+    (draft.evaluation.callGrade !== 'tercih_edilen' ||
+      draft.evaluation.reasoningGrade !== 'temel_unsurlari_kapsiyor');
+
   return (
     <main className="challenge-main">
-      <div className="puzzle-intro">
+      <div className="challenge-nav-row">
+        <button type="button" className="btn-secondary btn-sm" onClick={onGoHome}>
+          ← Ana ekran
+        </button>
         <div className="puzzle-badges">
           <span className="topic-badge">
             {puzzle.code} • {puzzle.topic}
           </span>
-          <span className="review-pill">
-            İnceleme bekliyor (taslak)
-          </span>
+          <span className="review-pill">İnceleme bekliyor (taslak)</span>
         </div>
-        <h1 className="puzzle-title">{puzzle.title}</h1>
-        <p className="puzzle-subtitle">{puzzle.subtitle}</p>
+      </div>
+
+      <div className="puzzle-intro">
+        <h1 className="puzzle-title">
+          <SuitText text={puzzle.title} />
+        </h1>
+        <p className="puzzle-subtitle">
+          <SuitText text={puzzle.subtitle} />
+        </p>
       </div>
 
       <BridgeTable
@@ -229,6 +284,10 @@ export const ChallengeScreen: React.FC<ChallengeScreenProps> = ({
           evaluation={draft.evaluation}
           privateNote={draft.privateNote}
           attemptCount={attemptCount}
+          queuedForReview={queuedForReview}
+          nextScenarioLabel={nextScenarioLabel}
+          onNextScenario={onNextScenario}
+          onGoHome={onGoHome}
           onRetry={handleRetry}
           onClearData={handleClearData}
         />

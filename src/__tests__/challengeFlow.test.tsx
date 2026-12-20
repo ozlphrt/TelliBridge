@@ -3,15 +3,28 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../App';
 import { clearAllData } from '../storage/db';
 
-describe('G1 akışı: seçim → ipucu → ayrıntı ve yenileme dayanıklılığı', () => {
+describe('Ana ekran ve G1 akışı: seçim → ipucu → ayrıntı + tekrar kuyruğu', () => {
   beforeEach(async () => {
+    window.location.hash = '';
     await clearAllData();
   });
 
-  it('karar öncesi ve ipucu aşamasında ortak eli ile skorlar gizli kalır, yenilemede durum korunur', async () => {
+  it('ana ekran 3 konuyu ve 9 senaryoyu listeler; G1 akışı ve yenileme dayanıklılığı çalışır', async () => {
     const view = render(<App />);
 
-    // Wait for IndexedDB hydration
+    // Home screen renders all 3 topics and 9 scenario cards
+    await waitFor(() => {
+      expect(screen.getByText('Konu seç')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Zon')).toBeInTheDocument();
+    expect(screen.getByText('Küçük şilem')).toBeInTheDocument();
+    expect(screen.getByText('Büyük şilem')).toBeInTheDocument();
+    for (const code of ['G1', 'G2a', 'G2b', 'G3', 'S1', 'S2', 'S3', 'B1a', 'B1b']) {
+      expect(screen.getByTestId(`scenario-card-${code}`)).toBeInTheDocument();
+    }
+
+    // Open G1
+    fireEvent.click(screen.getByTestId('scenario-card-G1'));
     await waitFor(() => {
       expect(screen.getByText('Kararın ne olur?')).toBeInTheDocument();
     });
@@ -29,28 +42,22 @@ describe('G1 akışı: seçim → ipucu → ayrıntı ve yenileme dayanıklılı
 
     // Choose 4♠ + 1 reason (do not submit yet)
     fireEvent.click(screen.getByRole('radio', { name: /4 Pik/i }));
-    fireEvent.click(
-      screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i),
-    );
+    fireEvent.click(screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i));
 
-    // Wait briefly for IndexedDB write, then simulate refresh by unmounting & remounting
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: /4 Pik/i })).toHaveAttribute('aria-checked', 'true');
     });
     view.unmount();
 
+    // Simulate refresh inside #G1
     const view2 = render(<App />);
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: /4 Pik/i })).toHaveAttribute('aria-checked', 'true');
     });
-    expect(
-      screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i),
-    ).toBeChecked();
+    expect(screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i)).toBeChecked();
 
     // Add second sound reason and submit
-    fireEvent.click(
-      screen.getByLabelText(/1♣ açışı sinek keseri vadetmez/i),
-    );
+    fireEvent.click(screen.getByLabelText(/1♣ açışı sinek keseri vadetmez/i));
     fireEvent.click(screen.getByRole('button', { name: 'Kararımı gönder' }));
 
     // Hint stage: only short hint shown; partner hand & scores still hidden
@@ -74,7 +81,6 @@ describe('G1 akışı: seçim → ipucu → ayrıntı ve yenileme dayanıklılı
       expect(screen.getByTestId('revealed-stage')).toBeInTheDocument();
     });
 
-    // Partner hand and side-by-side comparison now visible
     expect(screen.getByText('Kuzey — Ortağın Eli (13 kart)')).toBeInTheDocument();
     expect(screen.getByTestId('comparison-4S')).toHaveTextContent('+620');
     expect(screen.getByTestId('comparison-4S')).toHaveTextContent('Deklaran: Kuzey');
@@ -82,5 +88,31 @@ describe('G1 akışı: seçim → ipucu → ayrıntı ve yenileme dayanıklılı
     expect(screen.getByTestId('comparison-3NT')).toHaveTextContent('−100');
     expect(screen.getByTestId('comparison-3NT')).toHaveTextContent('Deklaran: Güney');
     expect(screen.getByText(/matchpoints.*yüzdesi gösterilmemektedir/i)).toBeInTheDocument();
+  });
+
+  it('doğru çağrı + yanlış gerekçe senaryoyu tekrar kuyruğuna ekler', async () => {
+    window.location.hash = 'G1';
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText('Kararın ne olur?')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('radio', { name: /4 Pik/i }));
+    fireEvent.click(screen.getByLabelText(/kesin uzun renk löveleri/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Kararımı gönder' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('hint-stage')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ayrıntıyı göster' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('revealed-stage')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Tekrar kuyruğu/i)).toBeInTheDocument();
+
+    // Go back to Home screen and verify review tile is active
+    fireEvent.click(screen.getByRole('button', { name: '← Ana ekran' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Tekrar et → G1/i)).toBeInTheDocument();
+    });
   });
 });

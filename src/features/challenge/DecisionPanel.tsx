@@ -38,7 +38,11 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         <span className="field-label" id="call-choice-label">
           1. Çağrını seç
         </span>
-        <div className="bid-grid" role="radiogroup" aria-labelledby="call-choice-label">
+        <div
+          className={`bid-grid bid-count-${puzzle.allowedCalls.length}`}
+          role="radiogroup"
+          aria-labelledby="call-choice-label"
+        >
           {puzzle.allowedCalls.map((callCode) => {
             const selected = chosenCall === callCode;
             return (
@@ -105,7 +109,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
           id="private-note"
           className="note-textarea"
           rows={2}
-          placeholder="Ör. Atak riskini ve ortağın 3♦ gücünü nasıl düşündüm?"
+          placeholder="Ör. Bu kararımı hangi bilgiye, anlaşmaya veya riske dayandırdım?"
           value={privateNote}
           onChange={(e) => onChangeNote(e.target.value)}
         />

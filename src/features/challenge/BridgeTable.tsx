@@ -1,6 +1,8 @@
 import React from 'react';
+import { nextSeat, partnerSeat } from '../../core/auction';
 import {
   formatCallAriaTr,
+  formatCallTr,
   SEAT_LABEL_TR,
   VULNERABILITY_LABEL_TR,
 } from '../../core/cards';
@@ -20,10 +22,26 @@ interface BridgeTableProps {
   onTogglePlayerStats: () => void;
 }
 
-const AUCTION_COLUMNS: readonly Seat[] = ['S', 'W', 'N', 'E'];
+const SEAT_SHORT_TR: Record<Seat, string> = {
+  N: 'K',
+  E: 'D',
+  S: 'G',
+  W: 'B',
+};
 
-function buildAuctionRows(dealer: Seat, calls: readonly AuctionCall[]): Array<Array<AuctionCall | 'TURN' | null>> {
-  const startIdx = AUCTION_COLUMNS.indexOf(dealer);
+function buildAuctionColumns(actingSeat: Seat): Seat[] {
+  const left = nextSeat(actingSeat);
+  const partner = partnerSeat(actingSeat);
+  const right = nextSeat(partner);
+  return [actingSeat, left, partner, right];
+}
+
+function buildAuctionRows(
+  dealer: Seat,
+  columns: readonly Seat[],
+  calls: readonly AuctionCall[],
+): Array<Array<AuctionCall | 'TURN' | null>> {
+  const startIdx = columns.indexOf(dealer);
   const cells: Array<AuctionCall | 'TURN' | null> = [];
   for (let i = 0; i < startIdx; i++) cells.push(null);
   for (const call of calls) cells.push(call);
@@ -48,9 +66,18 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
   showPlayerStats,
   onTogglePlayerStats,
 }) => {
-  const rows = buildAuctionRows(deal.dealer, auctionPrefix);
+  const columns = buildAuctionColumns(actingSeat);
+  const rows = buildAuctionRows(deal.dealer, columns, auctionPrefix);
+  const leftSeat = nextSeat(actingSeat);
+  const partner = partnerSeat(actingSeat);
+  const rightSeat = nextSeat(partner);
+
   const nsVul = deal.vulnerability === 'NS' || deal.vulnerability === 'Both';
   const ewVul = deal.vulnerability === 'EW' || deal.vulnerability === 'Both';
+
+  const summaryParts = auctionPrefix.map((c) => formatCallTr(c.call));
+  summaryParts.push('?');
+  const roleNote = deal.dealer === actingSeat ? 'Açıcı' : 'Cevapçı';
 
   return (
     <section className="table-shell" aria-label="Briç masası ve ihale">
@@ -86,23 +113,23 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
         <div className="compass-grid" aria-label="Masa yönleri">
           <div className="compass-north">
             <CardBackFan count={5} orientation="horizontal" />
-            <span className="seat-tag">Kuzey (Ortak) • Gizli</span>
+            <span className="seat-tag">{SEAT_LABEL_TR[partner]} (Ortak) • Gizli</span>
           </div>
 
           <div className="compass-mid">
             <div className="compass-side">
-              <span className="seat-tag-side">Batı</span>
+              <span className="seat-tag-side">{SEAT_LABEL_TR[leftSeat]}</span>
               <CardBackFan count={3} orientation="vertical" />
             </div>
 
             <div className="auction-board" aria-label="İhale sırası">
               <div className="auction-header-row">
-                {AUCTION_COLUMNS.map((seat) => (
+                {columns.map((seat) => (
                   <div
                     key={seat}
                     className={`auction-head-cell ${seat === actingSeat ? 'is-acting-col' : ''}`}
                   >
-                    {seat === 'S' ? 'G' : seat === 'N' ? 'K' : seat === 'W' ? 'B' : 'D'}
+                    {SEAT_SHORT_TR[seat]}
                     {seat === actingSeat ? <span className="head-you"> (Sen)</span> : null}
                   </div>
                 ))}
@@ -139,24 +166,26 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
                 </div>
               ))}
               <p className="auction-inline-summary">
-                1♣ – Pas – 1♠ – Pas – 2♠ – Pas – 3♦ – Pas – <strong>?</strong>
+                {summaryParts.slice(0, -1).join(' – ')} – <strong>?</strong>
               </p>
             </div>
 
             <div className="compass-side">
-              <span className="seat-tag-side">Doğu</span>
+              <span className="seat-tag-side">{SEAT_LABEL_TR[rightSeat]}</span>
               <CardBackFan count={3} orientation="vertical" />
             </div>
           </div>
 
           <div className="compass-south-label">
-            <span className="seat-tag is-you">Güney (Sen) • Açıcı</span>
+            <span className="seat-tag is-you">
+              {SEAT_LABEL_TR[actingSeat]} (Sen) • {roleNote}
+            </span>
           </div>
         </div>
       </div>
 
       <HandDisplay
-        title="Güney — Senin Elin (13 kart)"
+        title={`${SEAT_LABEL_TR[actingSeat]} — Senin Elin (13 kart)`}
         cards={deal.hands[actingSeat]}
         showStats={showPlayerStats}
         onToggleStats={onTogglePlayerStats}

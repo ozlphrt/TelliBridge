@@ -59,6 +59,7 @@ export interface AgreementProfile {
   baseSystem: string;
   scopeNote: string;
   trumpStatus: string;
+  fourNtMeaning?: 'rkcb_0314' | 'quantitative' | 'none';
   meanings: CallMeaning[];
   rkcbNote?: string;
 }
@@ -66,7 +67,7 @@ export interface AgreementProfile {
 export interface RationaleOption {
   id: string;
   label: string;
-  category: 'core' | 'defensible_nt' | 'misconception';
+  category: 'core' | 'defensible_alt' | 'defensible_nt' | 'misconception';
 }
 
 export type CallGrade = 'tercih_edilen' | 'savunulabilir' | 'daha_zayif';
@@ -121,6 +122,14 @@ export interface Puzzle {
   subtitle: string;
   dealId: string;
   profileId: string;
+  variantGroup?: string;
+  evaluationMode?: 'rubric' | 'rkcb_0314' | 'quantitative_4nt';
+  rkcbConfig?: {
+    trumpSuit: Suit;
+    keyCardsHeld: number;
+    hasQueen: boolean;
+    expectedCall: string;
+  };
   auctionPrefix: AuctionCall[];
   actingSeat: Seat;
   allowedCalls: string[];
@@ -136,6 +145,16 @@ export interface Puzzle {
   skillTags: string[];
   difficulty: 'orta';
   reviewStatus: ReviewStatus;
+}
+
+export interface ReviewQueueItem {
+  puzzleKey: string;
+  puzzleId: string;
+  puzzleCode: string;
+  topic: Puzzle['topic'];
+  skillTags: string[];
+  reason: 'call_and_reasoning' | 'reasoning_only' | 'call_only';
+  updatedAt: string;
 }
 
 export type ChallengeStage = 'deciding' | 'hint' | 'revealed';

@@ -46,7 +46,7 @@ export function validatePuzzlePackage(
     for (const callCode of puzzle.allowedCalls) {
       try {
         const parsed = parseCallCode(callCode);
-        if (parsed.type === 'bid') {
+        if (parsed.type === 'bid' || parsed.type === 'pass') {
           projectContract(deal.dealer, puzzle.auctionPrefix, parsed);
         }
         if (!puzzle.callRubric[callCode]) {

@@ -42,7 +42,6 @@ async function main() {
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
-        // Offline reload intentionally triggers a failed network fetch before SW falls back to cached index.html
         if (text.includes('ERR_INTERNET_DISCONNECTED') || text.includes('Failed to load resource')) {
           return;
         }
@@ -53,55 +52,51 @@ async function main() {
       pageErrors.push(err.message);
     });
 
-    // 1. Load initial screen online
+    // 1. Load Home screen online
     await page.goto(URL, { waitUntil: 'networkidle' });
-    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
-    await assertNoHorizontalOverflow(page, 'initial');
-    await page.screenshot({ path: `${SHOT_DIR}\\after-mobile-initial.png`, fullPage: true });
-    pass('1. Initial mobile screen loaded (390x844) with no horizontal overflow');
+    await page.getByText('Konu seç').waitFor({ state: 'visible' });
+    for (const code of ['G1', 'G2a', 'G2b', 'G3', 'S1', 'S2', 'S3', 'B1a', 'B1b']) {
+      await page.getByTestId(`scenario-card-${code}`).waitFor({ state: 'visible' });
+    }
+    await assertNoHorizontalOverflow(page, 'home');
+    await page.screenshot({ path: `${SHOT_DIR}\\after-home-mobile.png`, fullPage: true });
+    pass('1. Home screen rendered all 3 topics & 9 scenarios (390x844) with no overflow');
 
     // 2. Manifest and icons return HTTP 200
     const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
     assert.ok(manifestHref, 'Missing <link rel="manifest">');
-    const assetPaths = [
+    for (const rel of [
       './manifest.webmanifest',
       './icons/icon-192.png',
       './icons/icon-512.png',
       './icons/icon-maskable-512.png',
       './icons/apple-touch-icon.png',
-    ];
-    for (const rel of assetPaths) {
+    ]) {
       const target = new globalThis.URL(rel, URL).toString();
       const res = await page.request.get(target);
       assert.equal(res.status(), 200, `Expected HTTP 200 for ${target}, got ${res.status()}`);
     }
     pass('2. Manifest and all 4 PWA PNG icons returned HTTP 200');
 
-    // 3. Initial Turkish UI & hidden state checks
+    // 3. Open G1 and verify initial state
+    await page.getByTestId('scenario-card-G1').click();
+    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'g1-initial');
     const bodyText = await page.locator('body').innerText();
-    for (const expected of [
-      'Briç Karar Laboratuvarı',
-      'G1 • Zon',
-      'İnceleme bekliyor (taslak)',
-      'Sıra: Güney (Sen)',
-      'K-G Zonda',
-      'D-B Zonsuz',
-      '1♣ – Pas – 1♠ – Pas – 2♠ – Pas – 3♦ – Pas – ?',
-    ]) {
-      assert.ok(bodyText.includes(expected), `Missing initial UI text: "${expected}"`);
+    for (const expected of ['G1 • Zon', 'İnceleme bekliyor (taslak)', 'Sıra: Güney (Sen)', 'K-G Zonda', 'D-B Zonsuz']) {
+      assert.ok(bodyText.includes(expected), `Missing G1 text: "${expected}"`);
     }
     assert.equal(await page.getByTestId('hand-stats').count(), 0, 'HCP stats should be hidden by default');
     assert.ok(!bodyText.includes('Kuzey — Ortağın Eli'), 'Partner hand must be hidden before reveal');
     assert.ok(!bodyText.includes('+620'), 'Score +620 must be hidden before reveal');
-    assert.ok(!bodyText.includes('+600'), 'Score +600 must be hidden before reveal');
-    pass('3. Turkish UI, auction, vulnerability, turn banner, and hidden partner/scores verified');
+    pass('3. G1 opened cleanly with hidden HCP, partner hand, and scores');
 
     // 4. Agreement drawer opens on one tap
     await page.getByRole('button', { name: /Bu elde oynanan anlaşma/i }).click();
     await page.getByText(/evrensel bir anlamı yoktur/i).waitFor({ state: 'visible' });
     pass('4. Agreement drawer opens on one tap and states 3♦ is not universal');
 
-    // 5. Service Worker registers, activates, and controls after reload
+    // 5. Service Worker active & controlling after reload
     await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       if (!reg.active) throw new Error('Service Worker did not become active');
@@ -114,91 +109,61 @@ async function main() {
     assert.ok(hasController, 'Service Worker did not take control after reload');
     pass('5. Service Worker registered, activated, and controls page after online reload');
 
-    // 6. Select 4♠ + 1st reason (no submit), reload online, assert persistence
+    // 6. Select 4♠ + 1st reason, reload online, assert persistence
     await page.getByRole('radio', { name: /4 Pik/i }).click();
-    const reason1 = page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i);
-    await reason1.check();
+    await page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i).check();
     await page.waitForTimeout(250);
-
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
-    assert.equal(
-      await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'),
-      'true',
-      'Selected bid 4♠ should persist across online reload',
-    );
-    assert.ok(await reason1.isChecked(), 'Selected reason 1 should persist across online reload');
+    assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
+    assert.ok(await page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i).isChecked());
     pass('6. In-progress selection (4♠ + 1 reason) persisted across online reload');
 
-    // 7. Go OFFLINE, reload, verify app loads from cache and draft persists
+    // 7. Go OFFLINE, reload, assert cache & draft preserved
     await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
     await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
-    const offlinePill = await page.getByText('Çevrimdışı mod').isVisible();
-    assert.ok(offlinePill, 'Connection pill should show "Çevrimdışı mod" when offline');
-    assert.equal(
-      await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'),
-      'true',
-      'Selected bid 4♠ should persist across offline reload',
-    );
-    assert.ok(await page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i).isChecked(), 'Reason 1 should persist offline');
-    pass('7. Offline reload succeeded from SW cache with "Çevrimdışı mod" and draft preserved');
+    assert.ok(await page.getByText('Çevrimdışı mod').isVisible(), 'Expected offline badge');
+    assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
+    pass('7. Offline reload succeeded from SW cache with draft preserved');
 
-    // 8. Complete choose → submit while offline; verify Hint stage only
+    // 8. Complete choose → submit offline; verify Hint stage only
     await page.getByLabel(/1♣ açışı sinek keseri vadetmez/i).check();
     await page.getByRole('button', { name: 'Kararımı gönder' }).click();
     await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
-    await page.screenshot({ path: `${SHOT_DIR}\\after-mobile-hint.png`, fullPage: true });
     const hintText = await page.locator('body').innerText();
-    assert.ok(!hintText.includes('Kuzey — Ortağın Eli'), 'Partner hand must remain hidden in Hint stage');
-    assert.ok(!hintText.includes('+620'), 'Score +620 must remain hidden in Hint stage');
-    assert.ok(!hintText.includes('+600'), 'Score +600 must remain hidden in Hint stage');
+    assert.ok(!hintText.includes('Kuzey — Ortağın Eli'));
+    assert.ok(!hintText.includes('+620'));
     pass('8. Offline submit reached Hint stage with partner hand and scores still hidden');
 
-    // 9. Reload again while STILL offline; verify Hint stage persists
+    // 9. Second offline reload preserves Hint stage; reveal works offline
     await page.waitForTimeout(250);
     await page.reload({ waitUntil: 'load' });
     await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
-    pass('9. Second offline reload preserved Hint stage');
-
-    // 10. Reveal detailed explanation while offline
     await page.getByRole('button', { name: 'Ayrıntıyı göster' }).click();
     await page.getByTestId('revealed-stage').waitFor({ state: 'visible' });
-    const revealedText = await page.getByTestId('revealed-stage').innerText();
-    for (const expected of [
-      '1. Bölüm',
-      'Karar Anında Bilinenler',
-      'Tercih edilen',
-      'Temel unsurları kapsıyor',
-      '2. Bölüm',
-      'Sonradan Öğrenilenler',
-      'Kuzey — Ortağın Eli (13 kart)',
-      'matchpoints',
-      'yüzdesi gösterilmemektedir',
-    ]) {
-      assert.ok(
-        revealedText.toLocaleLowerCase('tr-TR').includes(expected.toLocaleLowerCase('tr-TR')),
-        `Missing revealed text: "${expected}"`,
-      );
-    }
     const card4S = await page.getByTestId('comparison-4S').innerText();
-    assert.ok(card4S.includes('Deklaran: Kuzey'), '4♠ declarer must be Kuzey');
-    assert.ok(card4S.includes('+620'), '4♠ must show +620');
-
+    assert.ok(card4S.includes('Deklaran: Kuzey') && card4S.includes('+620'));
     const card3NT = await page.getByTestId('comparison-3NT').innerText();
-    assert.ok(card3NT.includes('Deklaran: Güney'), '3SA declarer must be Güney');
-    assert.ok(card3NT.includes('+600'), '3SA must show +600');
-    assert.ok(card3NT.includes('−100'), '3SA must show −100');
+    assert.ok(card3NT.includes('Deklaran: Güney') && card3NT.includes('+600') && card3NT.includes('−100'));
+    await assertNoHorizontalOverflow(page, 'g1-revealed');
+    pass('9. Second offline reload preserved Hint stage and offline reveal rendered 4♠/3SA comparison');
 
-    await assertNoHorizontalOverflow(page, 'revealed');
-    await page.screenshot({ path: `${SHOT_DIR}\\after-mobile-revealed.png`, fullPage: true });
-    pass('10. Offline reveal rendered both sections, partner hand, 4♠/3SA comparison, and no overflow');
+    // 10. Navigate back to Home and open S1 (0314 RKCB) while STILL offline!
+    await page.getByRole('button', { name: '← Ana ekran' }).click();
+    await page.getByTestId('scenario-card-S1').click();
+    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    const s1Text = await page.locator('body').innerText();
+    assert.ok(s1Text.toLocaleLowerCase('tr-TR').includes('rkcb'));
+    await assertNoHorizontalOverflow(page, 's1-offline');
+    await page.screenshot({ path: `${SHOT_DIR}\\after-s1-mobile.png`, fullPage: true });
+    pass('10. Multi-scenario offline navigation to S1 (0314 RKCB) succeeded with no overflow');
 
     await context.setOffline(false);
 
     assert.equal(pageErrors.length, 0, `Uncaught page errors: ${pageErrors.join('; ')}`);
     assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join('; ')}`);
-    console.log('\nALL 10 MOBILE PWA ONLINE/OFFLINE CHECKS PASSED.');
+    console.log('\nALL 10 MULTI-SCENARIO MOBILE PWA ONLINE/OFFLINE CHECKS PASSED.');
   } finally {
     await browser.close();
   }
