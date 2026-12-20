@@ -80,8 +80,9 @@ async function main() {
 
     // 3. Open G1 and verify initial state
     await page.getByTestId('scenario-card-G1').click();
-    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    await page.getByText('Kararın?').waitFor({ state: 'visible' });
     await assertNoHorizontalOverflow(page, 'g1-initial');
+    await page.screenshot({ path: `${SHOT_DIR}\\after-mobile-initial.png`, fullPage: true });
     const bodyText = await page.locator('body').innerText();
     for (const expected of ['G1 • Zon', 'İnceleme bekliyor (taslak)', 'Sıra: Güney (Sen)', 'K-G Zonda', 'D-B Zonsuz']) {
       assert.ok(bodyText.includes(expected), `Missing G1 text: "${expected}"`);
@@ -111,25 +112,25 @@ async function main() {
 
     // 6. Select 4♠ + 1st reason, reload online, assert persistence
     await page.getByRole('radio', { name: /4 Pik/i }).click();
-    await page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i).check();
+    await page.getByLabel(/14 HCP üst sınır/i).check();
     await page.waitForTimeout(250);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    await page.getByText('Kararın?').waitFor({ state: 'visible' });
     assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
-    assert.ok(await page.getByLabel(/14 HCP ile 2♠ üst sınırındayım/i).isChecked());
+    assert.ok(await page.getByLabel(/14 HCP üst sınır/i).isChecked());
     pass('6. In-progress selection (4♠ + 1 reason) persisted across online reload');
 
     // 7. Go OFFLINE, reload, assert cache & draft preserved
     await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
-    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    await page.getByText('Kararın?').waitFor({ state: 'visible' });
     assert.ok(await page.getByText('Çevrimdışı mod').isVisible(), 'Expected offline badge');
     assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
     pass('7. Offline reload succeeded from SW cache with draft preserved');
 
     // 8. Complete choose → submit offline; verify Hint stage only
-    await page.getByLabel(/1♣ açışı sinek keseri vadetmez/i).check();
-    await page.getByRole('button', { name: 'Kararımı gönder' }).click();
+    await page.getByLabel(/1♣ keser vermez/i).check();
+    await page.getByRole('button', { name: 'Gönder' }).click();
     await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
     const hintText = await page.locator('body').innerText();
     assert.ok(!hintText.includes('Kuzey — Ortağın Eli'));
@@ -152,7 +153,7 @@ async function main() {
     // 10. Navigate back to Home and open S1 (0314 RKCB) while STILL offline!
     await page.getByRole('button', { name: '← Ana ekran' }).click();
     await page.getByTestId('scenario-card-S1').click();
-    await page.getByText('Kararın ne olur?').waitFor({ state: 'visible' });
+    await page.getByText('Kararın?').waitFor({ state: 'visible' });
     const s1Text = await page.locator('body').innerText();
     assert.ok(s1Text.toLocaleLowerCase('tr-TR').includes('rkcb'));
     await assertNoHorizontalOverflow(page, 's1-offline');

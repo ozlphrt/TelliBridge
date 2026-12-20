@@ -12,12 +12,6 @@ interface HomeScreenProps {
   onClearAllData: () => Promise<void>;
 }
 
-const TOPIC_DESC: Record<string, string> = {
-  Zon: 'Ortaklık anlaşmaları, 3SA vs 4♠ ve davet kararları',
-  'Küçük şilem': '0314 RKCB, 5♠ güvenli duruşu ve nicel 4SA ayrımı',
-  'Büyük şilem': '13. löve kaynağı: yürüyen renk vs tek kritik empas',
-};
-
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   drafts,
   attempts,
@@ -32,7 +26,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const reviewByKey = new Map(reviewQueue.map((r) => [r.puzzleKey, r]));
   const attemptedKeys = new Set(attempts.map((a) => a.puzzleKey));
 
-  // Devam et: latest in-progress draft (deciding/hint), otherwise first unattempted scenario, otherwise G1
   const activeDrafts = [...drafts]
     .filter((d) => d.stage !== 'revealed' && (d.chosenCall !== null || d.selectedReasons.length > 0))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -64,29 +57,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setExportMessage('Yerel veriler JSON olarak indirildi.');
+      setExportMessage('JSON indirildi.');
     } catch {
-      setExportMessage('Dışa aktarma tamamlanamadı.');
+      setExportMessage('İndirilemedi.');
     }
   };
 
   return (
     <main className="home-main" aria-label="Ana ekran">
       <section className="home-hero">
-        <span className="topic-badge">9 Senaryo • Çevrimdışı PWA</span>
-        <h1 className="home-title">Bu bilgiyle daha iyi kararı neden verirdim?</h1>
-        <p className="home-subtitle">
-          Her alıştırma 2–5 dakika sürer. Hesap açma yok; tüm denemeler ve tekrar kuyruğu yalnız bu cihazda saklanır.
-        </p>
+        <span className="review-pill">9 Senaryo • Taslak (İnceleme bekliyor)</span>
+        <h1 className="home-title">Deklarasyon Pratiği</h1>
         <div className="home-progress-row">
           <span>
-            Denenen: <strong>{completedCount}/{SCENARIO_PACKAGES.length}</strong>
+            Denenen <strong>{completedCount}/{SCENARIO_PACKAGES.length}</strong>
           </span>
+          <span>•</span>
           <span>
-            Toplam deneme: <strong>{attempts.length}</strong>
+            Deneme <strong>{attempts.length}</strong>
           </span>
+          <span>•</span>
           <span>
-            Tekrar: <strong>{reviewQueue.length}</strong>
+            Tekrar <strong>{reviewQueue.length}</strong>
           </span>
         </div>
       </section>
@@ -97,7 +89,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           className="action-tile is-primary"
           onClick={() => onOpenScenario(continuePkg.puzzle.code)}
         >
-          <span className="action-eyebrow">{continueIsDraft ? 'Yarım kalan alıştırma' : 'Sıradaki senaryo'}</span>
+          <span className="action-eyebrow">{continueIsDraft ? 'Yarım kaldı' : 'Sıradaki'}</span>
           <strong className="action-title">Devam et → {continuePkg.puzzle.code}</strong>
           <span className="action-sub">
             <SuitText text={continuePkg.puzzle.title} />
@@ -112,15 +104,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             if (reviewTargetPkg) onOpenScenario(reviewTargetPkg.puzzle.code);
           }}
         >
-          <span className="action-eyebrow">Tekrar kuyruğu ({reviewQueue.length})</span>
+          <span className="action-eyebrow">Tekrar ({reviewQueue.length})</span>
           <strong className="action-title">
-            {reviewTargetPkg ? `Tekrar et → ${reviewTargetPkg.puzzle.code}` : 'Tekrar kuyruğu boş'}
+            {reviewTargetPkg ? `Tekrar et → ${reviewTargetPkg.puzzle.code}` : 'Kuyruk boş'}
           </strong>
-          <span className="action-sub">
-            {reviewTargetPkg
-              ? 'Eksik gerekçe veya zayıf karar içeren kavramları pekiştir.'
-              : 'Yanlış veya eksik gerekçeli kararlar otomatik buraya eklenir.'}
-          </span>
         </button>
       </section>
 
@@ -130,10 +117,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           const items = SCENARIO_PACKAGES.filter((p) => p.puzzle.topic === topic);
           return (
             <div key={topic} className="topic-group">
-              <div className="topic-group-head">
-                <h3>{topic}</h3>
-                <p>{TOPIC_DESC[topic]}</p>
-              </div>
+              <h3 className="topic-group-title">{topic}</h3>
               <div className="scenario-list">
                 {items.map((pkg) => {
                   const key = getPackageKey(pkg);
@@ -144,13 +128,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   let statusLabel = 'Yeni';
                   let statusClass = 'status-new';
                   if (draft && draft.stage !== 'revealed' && (draft.chosenCall !== null || draft.selectedReasons.length > 0)) {
-                    statusLabel = 'Devam ediyor';
+                    statusLabel = 'Devam';
                     statusClass = 'status-progress';
                   } else if (inReview) {
                     statusLabel = 'Tekrar';
                     statusClass = 'status-review';
                   } else if (attempted) {
-                    statusLabel = 'Tamamlandı';
+                    statusLabel = 'Bitti';
                     statusClass = 'status-done';
                   }
 
@@ -169,10 +153,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       <strong className="scenario-title">
                         <SuitText text={pkg.puzzle.title} />
                       </strong>
-                      <span className="scenario-sub">
-                        <SuitText text={pkg.puzzle.subtitle} />
-                      </span>
-                      <span className="scenario-meta">İnceleme bekliyor (taslak)</span>
                     </button>
                   );
                 })}
@@ -185,7 +165,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <section className="home-tools" aria-label="Yerel veri araçları">
         <div className="home-tools-row">
           <button type="button" className="btn-secondary btn-sm" onClick={handleExport}>
-            Verileri JSON dışa aktar
+            JSON dışa aktar
           </button>
           {!confirmReset ? (
             <button
@@ -193,14 +173,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               className="btn-ghost-danger"
               onClick={() => setConfirmReset(true)}
             >
-              Yerel verileri temizle
+              Verileri temizle
             </button>
           ) : null}
         </div>
         {exportMessage ? <p className="muted-note">{exportMessage}</p> : null}
         {confirmReset ? (
           <div className="confirm-reset-row">
-            <span>Tüm denemeler, taslaklar ve tekrar kuyruğu silinsin mi?</span>
+            <span>Tüm yerel veriler silinsin mi?</span>
             <div className="confirm-reset-btns">
               <button
                 type="button"

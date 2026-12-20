@@ -26,7 +26,7 @@ describe('Ana ekran ve G1 akışı: seçim → ipucu → ayrıntı + tekrar kuyr
     // Open G1
     fireEvent.click(screen.getByTestId('scenario-card-G1'));
     await waitFor(() => {
-      expect(screen.getByText('Kararın ne olur?')).toBeInTheDocument();
+      expect(screen.getByText('Kararın?')).toBeInTheDocument();
     });
 
     // HCP toggle is off by default
@@ -42,7 +42,7 @@ describe('Ana ekran ve G1 akışı: seçim → ipucu → ayrıntı + tekrar kuyr
 
     // Choose 4♠ + 1 reason (do not submit yet)
     fireEvent.click(screen.getByRole('radio', { name: /4 Pik/i }));
-    fireEvent.click(screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i));
+    fireEvent.click(screen.getByLabelText(/14 HCP üst sınır/i));
 
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: /4 Pik/i })).toHaveAttribute('aria-checked', 'true');
@@ -54,11 +54,11 @@ describe('Ana ekran ve G1 akışı: seçim → ipucu → ayrıntı + tekrar kuyr
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: /4 Pik/i })).toHaveAttribute('aria-checked', 'true');
     });
-    expect(screen.getByLabelText(/14 HCP ile 2♠ üst sınırındayım/i)).toBeChecked();
+    expect(screen.getByLabelText(/14 HCP üst sınır/i)).toBeChecked();
 
     // Add second sound reason and submit
-    fireEvent.click(screen.getByLabelText(/1♣ açışı sinek keseri vadetmez/i));
-    fireEvent.click(screen.getByRole('button', { name: 'Kararımı gönder' }));
+    fireEvent.click(screen.getByLabelText(/1♣ keser vermez/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Gönder' }));
 
     // Hint stage: only short hint shown; partner hand & scores still hidden
     await waitFor(() => {
@@ -87,19 +87,19 @@ describe('Ana ekran ve G1 akışı: seçim → ipucu → ayrıntı + tekrar kuyr
     expect(screen.getByTestId('comparison-3NT')).toHaveTextContent('+600');
     expect(screen.getByTestId('comparison-3NT')).toHaveTextContent('−100');
     expect(screen.getByTestId('comparison-3NT')).toHaveTextContent('Deklaran: Güney');
-    expect(screen.getByText(/matchpoints.*yüzdesi gösterilmemektedir/i)).toBeInTheDocument();
+    expect(screen.getByText(/matchpoints.*yüzdesi gösterilmez/i)).toBeInTheDocument();
   });
 
   it('doğru çağrı + yanlış gerekçe senaryoyu tekrar kuyruğuna ekler', async () => {
     window.location.hash = 'G1';
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText('Kararın ne olur?')).toBeInTheDocument();
+      expect(screen.getByText('Kararın?')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('radio', { name: /4 Pik/i }));
-    fireEvent.click(screen.getByLabelText(/kesin uzun renk löveleri/i));
-    fireEvent.click(screen.getByRole('button', { name: 'Kararımı gönder' }));
+    fireEvent.click(screen.getByLabelText(/kesin uzun karo/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Gönder' }));
     await waitFor(() => {
       expect(screen.getByTestId('hint-stage')).toBeInTheDocument();
     });

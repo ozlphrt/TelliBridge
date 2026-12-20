@@ -48,7 +48,7 @@ export const HandDisplay: React.FC<HandDisplayProps> = ({
             onClick={onToggleStats}
             aria-expanded={showStats}
           >
-            {statsToggleLabel ?? (showStats ? 'HCP ve dağılımı gizle' : 'HCP ve dağılımı göster')}
+            {statsToggleLabel ?? (showStats ? 'HCP gizle' : 'HCP / dağılım')}
           </button>
         ) : showStats ? (
           <span className="hand-stats-pill" data-testid="hand-stats">
@@ -60,21 +60,20 @@ export const HandDisplay: React.FC<HandDisplayProps> = ({
       {onToggleStats && showStats ? (
         <div className="hand-stats-row" data-testid="hand-stats">
           <span className="hand-stats-pill">
-            <strong>{hcp}</strong> HCP • Dağılım: <strong>{shape}</strong>
+            <strong>{hcp}</strong> HCP • <strong>{shape}</strong>
           </span>
         </div>
       ) : null}
 
-      <div className="suit-rack">
+      <div className="suit-rows-full">
         {SUIT_ORDER.map((suit) => {
           const meta = SUIT_META[suit];
           const suitCards = grouped[suit];
           return (
-            <div key={suit} className="suit-cluster" data-suit={suit}>
-              <div className={`suit-cluster-head ${meta.className}`} aria-label={meta.nameTr}>
-                <SuitIcon suit={suit} size={compact ? 14 : 17} />
+            <div key={suit} className="suit-row-full" data-suit={suit}>
+              <div className={`suit-row-head ${meta.className}`} aria-label={meta.nameTr}>
+                <SuitIcon suit={suit} size={compact ? 16 : 22} />
                 <span className="suit-name">{meta.nameTr}</span>
-                <span className="suit-count">({suitCards.length})</span>
               </div>
 
               <div className={`playing-fan ${suitCards.length >= 5 ? 'is-long-suit' : ''}`}>
@@ -90,10 +89,10 @@ export const HandDisplay: React.FC<HandDisplayProps> = ({
                     >
                       <div className="pc-corner">
                         <span className="pc-rank">{formatRankTr(card.rank)}</span>
-                        <SuitIcon suit={suit} size={compact ? 11 : 15} className="pc-corner-suit" />
+                        <SuitIcon suit={suit} size={compact ? 13 : 18} className="pc-corner-suit" />
                       </div>
                       <div className="pc-watermark" aria-hidden="true">
-                        <SuitIcon suit={suit} size={compact ? 22 : 34} />
+                        <SuitIcon suit={suit} size={compact ? 24 : 36} />
                       </div>
                     </div>
                   ))

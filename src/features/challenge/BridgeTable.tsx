@@ -2,7 +2,6 @@ import React from 'react';
 import { nextSeat, partnerSeat } from '../../core/auction';
 import {
   formatCallAriaTr,
-  formatCallTr,
   SEAT_LABEL_TR,
   VULNERABILITY_LABEL_TR,
 } from '../../core/cards';
@@ -74,9 +73,6 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
 
   const nsVul = deal.vulnerability === 'NS' || deal.vulnerability === 'Both';
   const ewVul = deal.vulnerability === 'EW' || deal.vulnerability === 'Both';
-
-  const summaryParts = auctionPrefix.map((c) => formatCallTr(c.call));
-  summaryParts.push('?');
   const roleNote = deal.dealer === actingSeat ? 'Açıcı' : 'Cevapçı';
 
   return (
@@ -84,10 +80,8 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
       <div className="board-strip">
         <VulnerabilityCompass vulnerability={deal.vulnerability} />
         <div className="board-strip-info">
-          <div className="board-strip-row">
-            <span className="board-dealer">
-              Dağıtan: <strong>{SEAT_LABEL_TR[deal.dealer]}</strong>
-            </span>
+          <div className="board-dealer">
+            Dağıtan: <strong>{SEAT_LABEL_TR[deal.dealer]}</strong>
           </div>
           <div
             className="board-vul-text"
@@ -111,69 +105,58 @@ export const BridgeTable: React.FC<BridgeTableProps> = ({
 
       <div className="table-felt">
         <div className="compass-grid" aria-label="Masa yönleri">
-          <div className="compass-north">
-            <CardBackFan count={5} orientation="horizontal" />
-            <span className="seat-tag">{SEAT_LABEL_TR[partner]} (Ortak) • Gizli</span>
+          <div className="compass-top-row">
+            <span className="seat-tag-side">{SEAT_LABEL_TR[leftSeat]}</span>
+            <div className="compass-north">
+              <CardBackFan count={5} orientation="horizontal" />
+              <span className="seat-tag">{SEAT_LABEL_TR[partner]} (Ortak)</span>
+            </div>
+            <span className="seat-tag-side">{SEAT_LABEL_TR[rightSeat]}</span>
           </div>
 
-          <div className="compass-mid">
-            <div className="compass-side">
-              <span className="seat-tag-side">{SEAT_LABEL_TR[leftSeat]}</span>
-              <CardBackFan count={3} orientation="vertical" />
+          <div className="auction-board" aria-label="İhale sırası">
+            <div className="auction-header-row">
+              {columns.map((seat) => (
+                <div
+                  key={seat}
+                  className={`auction-head-cell ${seat === actingSeat ? 'is-acting-col' : ''}`}
+                >
+                  {SEAT_SHORT_TR[seat]}
+                  {seat === actingSeat ? ' (Sen)' : ''}
+                </div>
+              ))}
             </div>
-
-            <div className="auction-board" aria-label="İhale sırası">
-              <div className="auction-header-row">
-                {columns.map((seat) => (
-                  <div
-                    key={seat}
-                    className={`auction-head-cell ${seat === actingSeat ? 'is-acting-col' : ''}`}
-                  >
-                    {SEAT_SHORT_TR[seat]}
-                    {seat === actingSeat ? <span className="head-you"> (Sen)</span> : null}
-                  </div>
-                ))}
-              </div>
-              {rows.map((row, rowIdx) => (
-                <div key={rowIdx} className="auction-row">
-                  {row.map((cell, colIdx) => {
-                    if (cell === null) {
-                      return <div key={colIdx} className="auction-cell is-empty" aria-hidden="true" />;
-                    }
-                    if (cell === 'TURN') {
-                      return (
-                        <div
-                          key={colIdx}
-                          className="auction-cell is-turn"
-                          aria-label="Sıra sende: çağrını seç"
-                        >
-                          ?
-                        </div>
-                      );
-                    }
-                    const isPass = cell.call.type === 'pass';
-                    const isBid = cell.call.type === 'bid';
+            {rows.map((row, rowIdx) => (
+              <div key={rowIdx} className="auction-row">
+                {row.map((cell, colIdx) => {
+                  if (cell === null) {
+                    return <div key={colIdx} className="auction-cell is-empty" aria-hidden="true" />;
+                  }
+                  if (cell === 'TURN') {
                     return (
                       <div
                         key={colIdx}
-                        className={`auction-cell ${isPass ? 'is-pass' : ''} ${isBid ? 'is-bid-card' : ''}`}
-                        aria-label={`${SEAT_LABEL_TR[cell.seat]}: ${formatCallAriaTr(cell.call)}`}
+                        className="auction-cell is-turn"
+                        aria-label="Sıra sende: çağrını seç"
                       >
-                        <CallBadge call={cell.call} iconSize={16} />
+                        ?
                       </div>
                     );
-                  })}
-                </div>
-              ))}
-              <p className="auction-inline-summary">
-                {summaryParts.slice(0, -1).join(' – ')} – <strong>?</strong>
-              </p>
-            </div>
-
-            <div className="compass-side">
-              <span className="seat-tag-side">{SEAT_LABEL_TR[rightSeat]}</span>
-              <CardBackFan count={3} orientation="vertical" />
-            </div>
+                  }
+                  const isPass = cell.call.type === 'pass';
+                  const isBid = cell.call.type === 'bid';
+                  return (
+                    <div
+                      key={colIdx}
+                      className={`auction-cell ${isPass ? 'is-pass' : ''} ${isBid ? 'is-bid-card' : ''}`}
+                      aria-label={`${SEAT_LABEL_TR[cell.seat]}: ${formatCallAriaTr(cell.call)}`}
+                    >
+                      <CallBadge call={cell.call} iconSize={18} />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           <div className="compass-south-label">

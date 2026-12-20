@@ -135,12 +135,7 @@ export const App: React.FC = () => {
       )}
 
       <footer className="app-footer">
-        <p>
-          Tüm 9 senaryo taslak aşamasındadır ve Mehmet’in briç incelemesini beklemektedir.
-        </p>
-        <p className="footer-meta">
-          Hesap yok • Sunucu yok • Tüm veriler bu cihazda saklanır • Gerçek turnuva yüzdesi üretilmez.
-        </p>
+        <p>Taslak eller (inceleme bekliyor) • Hesap yok, yerel kayıt.</p>
       </footer>
     </div>
   );

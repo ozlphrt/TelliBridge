@@ -30,13 +30,15 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
   return (
     <section className="decision-card" aria-label="Çağrı ve gerekçe seçimi">
       <div className="decision-head">
-        <h2>Kararın ne olur?</h2>
-        <p className="decision-sub">{puzzle.visibleInfoNote}</p>
+        <h2>Kararın?</h2>
+        <p className="decision-sub">
+          <SuitText text={puzzle.visibleInfoNote} />
+        </p>
       </div>
 
       <div className="field-block">
         <span className="field-label" id="call-choice-label">
-          1. Çağrını seç
+          1. Çağrı
         </span>
         <div
           className={`bid-grid bid-count-${puzzle.allowedCalls.length}`}
@@ -57,10 +59,7 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
               >
                 <span className="bid-box-tab" aria-hidden="true" />
                 <span className="bid-box-code">
-                  <CallBadge call={callCode} iconSize={20} />
-                </span>
-                <span className="bid-box-hint">
-                  {selected ? '✓ Seçildi' : 'Seç'}
+                  <CallBadge call={callCode} iconSize={24} />
                 </span>
               </button>
             );
@@ -71,9 +70,9 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
       <div className="field-block">
         <div className="field-label-row">
           <span className="field-label" id="reason-choice-label">
-            2. Nedenini seç
+            2. Gerekçe
           </span>
-          <span className="field-helper">1 veya 2 gerekçe ({selectedReasons.length}/2)</span>
+          <span className="field-helper">1–2 seç ({selectedReasons.length}/2)</span>
         </div>
 
         <div className="rationale-list" role="group" aria-labelledby="reason-choice-label">
@@ -102,14 +101,13 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
 
       <div className="field-block">
         <label htmlFor="private-note" className="field-label">
-          Kişisel not{' '}
-          <span className="field-optional">(isteğe bağlı — puanlanmaz, sadece sana görünür)</span>
+          Not <span className="field-optional">(isteğe bağlı)</span>
         </label>
         <textarea
           id="private-note"
           className="note-textarea"
           rows={2}
-          placeholder="Ör. Bu kararımı hangi bilgiye, anlaşmaya veya riske dayandırdım?"
+          placeholder="Kendi notun (puanlanmaz)"
           value={privateNote}
           onChange={(e) => onChangeNote(e.target.value)}
         />
@@ -121,13 +119,8 @@ export const DecisionPanel: React.FC<DecisionPanelProps> = ({
         disabled={!canSubmit}
         onClick={onSubmit}
       >
-        Kararımı gönder
+        Gönder
       </button>
-      {!canSubmit ? (
-        <p className="submit-helper">
-          Devam etmek için 1 çağrı ve en az 1 (en fazla 2) gerekçe seç.
-        </p>
-      ) : null}
     </section>
   );
 };

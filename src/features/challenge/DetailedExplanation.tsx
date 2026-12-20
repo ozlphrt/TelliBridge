@@ -53,19 +53,15 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
   const leftOpp = nextSeat(puzzle.actingSeat);
   const rightOpp = nextSeat(partner);
 
-  const chosenLabels = puzzle.rationaleOptions
-    .filter((opt) => evaluation.selectedReasonIds.includes(opt.id))
-    .map((opt) => opt.label);
-
   return (
     <div className="detail-stack" data-testid="revealed-stage">
       {/* SECTION 1: Decision-time assessment */}
-      <section className="detail-card decision-eval-card" aria-label="Karar anında bilinenler ve değerlendirme">
-        <div className="section-eyebrow">1. Bölüm • Karar Anında Bilinenler</div>
+      <section className="detail-card decision-eval-card" aria-label="Karar anında bilinenler">
+        <div className="section-eyebrow">1. Karar Anı</div>
         <h2 className="detail-heading-inline">
-          Değerlendirme:{' '}
+          Seçimin:{' '}
           <span className="inline-bid-pill">
-            <CallBadge call={evaluation.chosenCall} iconSize={18} />
+            <CallBadge call={evaluation.chosenCall} iconSize={20} />
           </span>
         </h2>
 
@@ -91,62 +87,41 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
 
         {queuedForReview ? (
           <div className="queue-notice" role="status">
-            Bu senaryo, gerekçeyi veya çağrıyı pekiştirmek için <strong>Tekrar kuyruğu</strong>’na eklendi.
+            <strong>Tekrar kuyruğu</strong>’na eklendi.
           </div>
-        ) : (
-          <div className="queue-notice is-mastered" role="status">
-            Harika! Hem çağrı hem gerekçe temel unsurları kapsıyor.
-          </div>
-        )}
+        ) : null}
 
         <p className="detail-lead">
           <SuitText text={evaluation.decisionSummary} />
         </p>
 
-        <div className="eval-subblock">
-          <h3>Gerekçe geri bildirimi</h3>
-          <p>
-            <SuitText text={evaluation.reasoningFeedback} />
-          </p>
-          <ul className="chosen-list">
-            {chosenLabels.map((label, i) => (
-              <li key={i}>
-                <SuitText text={label} />
-              </li>
-            ))}
-          </ul>
-          {privateNote.trim() ? (
-            <div className="saved-note-box">
-              <strong>Kişisel notun (puanlanmadı):</strong> {privateNote}
-            </div>
-          ) : null}
-        </div>
+        <p className="eval-inline-text">
+          <strong>Gerekçe:</strong> <SuitText text={evaluation.reasoningFeedback} />
+        </p>
+
+        {privateNote.trim() ? (
+          <div className="saved-note-box">
+            <strong>Notun:</strong> {privateNote}
+          </div>
+        ) : null}
 
         <div className="eval-subblock">
-          <h3>Kabul edilen kararlar ve devamı</h3>
           <p>
             <SuitText text={puzzle.acceptedCallsSummary} />
           </p>
           <p className="muted-note">
             <SuitText text={puzzle.continuationNote} />
           </p>
-        </div>
-
-        <div className="eval-subblock">
-          <h3>Hangi gözlem kararı değiştirirdi?</h3>
-          <p>
-            <SuitText text={evaluation.whatWouldChange} />
+          <p className="muted-note">
+            <strong>Ne değişirse?</strong> <SuitText text={evaluation.whatWouldChange} />
           </p>
         </div>
       </section>
 
       {/* SECTION 2: Post-decision reveal */}
-      <section className="detail-card reveal-card" aria-label="Sonradan öğrenilenler: ortak eli ve kontrat karşılaştırması">
-        <div className="section-eyebrow">2. Bölüm • Sonradan Öğrenilenler (Çözüm Sonrası)</div>
-        <h2>Ortağın eli ve kontrat karşılaştırması</h2>
-        <p className="separation-note">
-          Bu bölümdeki kartlar ve koşullu skorlar karar anında bilinmiyordu; kararın değerlendirmesinden ayrıdır.
-        </p>
+      <section className="detail-card reveal-card" aria-label="Sonradan öğrenilenler">
+        <div className="section-eyebrow">2. Çözüm Sonrası</div>
+        <h2>Ortağın eli ve skorlar</h2>
 
         <HandDisplay
           title={`${SEAT_LABEL_TR[partner]} — Ortağın Eli (13 kart)`}
@@ -162,7 +137,7 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
             onClick={() => setShowAllHands((v) => !v)}
             aria-expanded={showAllHands}
           >
-            {showAllHands ? 'Rakip elleri (D-B) gizle' : 'Tüm 4 eli göster (D-B dahil)'}
+            {showAllHands ? 'Rakipleri gizle' : 'Tüm 4 eli göster'}
           </button>
         </div>
 
@@ -196,14 +171,14 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
               >
                 <div className="comparison-head">
                   <h3 className="comparison-title-inline">
-                    <CallBadge call={spec.callCode} iconSize={19} />
+                    <CallBadge call={spec.callCode} iconSize={20} />
                     <span>
                       {formatCallTr(spec.callCode) === spec.title.split(' ')[0]
-                        ? ' Kontratı'
+                        ? ''
                         : ` — ${spec.title}`}
                     </span>
                   </h3>
-                  <span className="comparison-target">Hedef: {spec.targetTricks} löve</span>
+                  <span className="comparison-target">{spec.targetTricks} löve</span>
                 </div>
 
                 <div className="comparison-roles">
@@ -211,37 +186,25 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
                     <strong>Deklaran:</strong> {SEAT_LABEL_TR[projected.declarer]}
                   </span>
                   <span>
-                    <strong>İlk atak:</strong> {SEAT_LABEL_TR[projected.openingLeader]}
+                    <strong>Atak:</strong> {SEAT_LABEL_TR[projected.openingLeader]}
                   </span>
                 </div>
 
                 <dl className="comparison-dl">
                   <div>
-                    <dt>Keserler ve el geçişleri</dt>
+                    <dt>Keser / Geçiş</dt>
                     <dd>
                       <SuitText text={spec.stoppersAndEntries} />
                     </dd>
                   </div>
                   <div>
-                    <dt>Koz ve dağılım</dt>
-                    <dd>
-                      <SuitText text={spec.trumpAndShape} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Olası ilk atak</dt>
-                    <dd>
-                      <SuitText text={spec.likelyLead} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Ek löve planı</dt>
+                    <dt>Koz / Plan</dt>
                     <dd>
                       <SuitText text={spec.extraTrickPlan} />
                     </dd>
                   </div>
                   <div>
-                    <dt>Risk özeti</dt>
+                    <dt>Risk</dt>
                     <dd>
                       <SuitText text={spec.riskSummary} />
                     </dd>
@@ -250,7 +213,7 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
 
                 <div className="outcomes-list">
                   <div className="outcomes-title">
-                    Koşullu duplicate ham skorlar ({VULNERABILITY_LABEL_TR[deal.vulnerability].split(' • ')[0]})
+                    Ham skor ({VULNERABILITY_LABEL_TR[deal.vulnerability].split(' • ')[0]})
                   </div>
                   {spec.outcomes.map((outcome) => {
                     const score = calculateDuplicateScore({
@@ -264,16 +227,11 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
                     return (
                       <div key={outcome.id} className="outcome-row">
                         <div className="outcome-top">
-                          <span className="outcome-label">
-                            {outcome.label} ({outcome.tricks} löve)
-                          </span>
+                          <span className="outcome-label">{outcome.label}</span>
                           <span className={`outcome-score ${score.nsScore >= 0 ? 'is-plus' : 'is-minus'}`}>
                             {formatSignedScore(score.nsScore)}
                           </span>
                         </div>
-                        <p className="outcome-cond">
-                          <SuitText text={outcome.conditionLabel} />
-                        </p>
                         <p className="outcome-exp">
                           <SuitText text={outcome.lineExplanation} />
                         </p>
@@ -286,12 +244,12 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
           })}
         </div>
 
-        <div className="mp-honesty-note" role="note">
-          <strong>Çiftler (Matchpoints):</strong> {puzzle.matchpointNote}
-        </div>
+        <p className="mp-honesty-note" role="note">
+          {puzzle.matchpointNote}
+        </p>
 
-        <div className="review-box" role="note">
-          <strong>Briç incelemesi bekliyor (Mehmet için notlar):</strong>
+        <details className="review-details">
+          <summary>İnceleme notları (Mehmet için)</summary>
           <ul>
             {puzzle.reviewAssumptionsForReviewer.map((item, idx) => (
               <li key={idx}>
@@ -299,29 +257,25 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
               </li>
             ))}
           </ul>
-        </div>
+        </details>
 
         <div className="detail-actions">
           {onNextScenario ? (
             <button type="button" className="btn-primary" onClick={onNextScenario}>
-              {nextScenarioLabel ?? 'Sonraki senaryo →'}
+              {nextScenarioLabel ?? 'Sonraki →'}
             </button>
           ) : null}
           <button type="button" className="btn-secondary" onClick={onRetry}>
-            Tekrar dene
+            Tekrar
           </button>
           <button type="button" className="btn-secondary" onClick={onGoHome}>
             Ana ekran
           </button>
         </div>
-        <span className="attempt-count">
-          Bu senaryoda kaydedilen deneme: <strong>{attemptCount}</strong>
-        </span>
 
-        <div className="ios-tip-box">
-          <strong>iPhone / Safari’de yüklemek için:</strong> Paylaş simgesine dokun →{' '}
-          <em>Ana Ekrana Ekle</em> seç. İlk çevrimiçi açılıştan sonra tüm senaryolar çevrimdışı da çalışır.
-        </div>
+        <span className="attempt-count">
+          Deneme: <strong>{attemptCount}</strong> • iPhone: Paylaş → Ana Ekrana Ekle
+        </span>
 
         <div className="reset-area">
           {!confirmReset ? (
@@ -330,11 +284,11 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
               className="btn-ghost-danger"
               onClick={() => setConfirmReset(true)}
             >
-              Yerel verileri temizle
+              Verileri temizle
             </button>
           ) : (
             <div className="confirm-reset-row">
-              <span>Tüm denemeler, taslaklar ve tekrar kuyruğu bu cihazdan silinsin mi?</span>
+              <span>Tüm yerel veriler silinsin mi?</span>
               <div className="confirm-reset-btns">
                 <button
                   type="button"

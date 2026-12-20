@@ -48,39 +48,33 @@ export function evaluateDecision(
     // Preferred call never turns a flawed assumption into sound reasoning.
     reasoningGrade = coreCount > 0 || defensibleCount > 0 ? 'kismen' : 'eksik';
     reasoningFeedback =
-      'Seçtiğin gerekçelerden en az biri karar anında elimizde olmayan bir garanti veya yanlış sistem varsayımı içeriyor. Anlaşmayı ve elindeki somut kanıtları tekrar kontrol et.';
+      'Seçtiğin gerekçe elinde olmayan bir garanti varsayıyor; anlaşmayı kontrol et.';
   } else if (callEntry.grade === 'tercih_edilen') {
     if (coreCount >= 2 || (totalCoreOptions === 1 && coreCount === 1)) {
       reasoningGrade = 'temel_unsurlari_kapsiyor';
-      reasoningFeedback =
-        'Seçtiğin karar, bu ortaklık anlaşması ve elindeki somut kanıtlarla tutarlı; temel unsurları kapsadın.';
+      reasoningFeedback = 'Karar ve gerekçe tutarlı; temel unsurlar tamam.';
     } else if (coreCount === 1) {
       reasoningGrade = 'kismen';
-      reasoningFeedback =
-        'Doğru bir noktaya değindin. Analizi tamamlamak için karar anındaki diğer temel unsuru da (ör. risk, el sınırı veya sistem şartı) birlikte kontrol et.';
+      reasoningFeedback = 'İyi nokta; diğer temel unsuru (risk veya el sınırı) da ekle.';
     } else {
       reasoningGrade = 'eksik';
-      reasoningFeedback =
-        'Seçtiğin çağrı makul olsa da, gerekçen bu çağrıyı alternatiflerinden ayıran temel karar-zamanı unsurlarını doğrudan karşılamıyor.';
+      reasoningFeedback = 'Çağrı iyi ama gerekçe karar anındaki temel farkı açıklamıyor.';
     }
   } else if (callEntry.grade === 'savunulabilir') {
     if (defensibleCount >= 1) {
       reasoningGrade = 'temel_unsurlari_kapsiyor';
-      reasoningFeedback =
-        'Savunulabilir alternatifi doğru bağlamda ve karar anındaki somut gerekçeyle sunduğun için mantığın tutarlı.';
+      reasoningFeedback = 'Alternatif karar, eldeki gerekçeyle tutarlı.';
     } else if (coreCount >= 1) {
       reasoningGrade = 'kismen';
-      reasoningFeedback =
-        'Doğru gözlemler yaptın; ancak bu alternatifi tercih etmenin temel dayanağını daha doğrudan belirtmelisin.';
+      reasoningFeedback = 'Doğru gözlem; bu alternatifi seçme nedenini netleştir.';
     } else {
       reasoningGrade = 'eksik';
-      reasoningFeedback = 'Bu seçimin karar anındaki gerekçesi eksik kaldı.';
+      reasoningFeedback = 'Bu seçimin gerekçesi eksik kaldı.';
     }
   } else {
     // Daha zayıf call
     reasoningGrade = 'eksik';
-    reasoningFeedback =
-      'Bu çağrı, bu senaryodaki el bilgisi ve ortaklık anlaşması ışığında önemli bir fırsatı veya güvenlik eşiğini kaçırıyor.';
+    reasoningFeedback = 'Bu çağrı önemli bir şansı veya güvenlik sınırını kaçırıyor.';
   }
 
   return {
