@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getPackageByCode, getPackageKey, pickNextPackage } from './content/catalog';
 import type { AttemptRecord, DraftState, ReviewQueueItem } from './core/types';
 import { ChallengeScreen } from './features/challenge/ChallengeScreen';
-import { SuitIcon } from './features/challenge/SuitIcon';
+import { G1FlowScreen } from './features/challenge/G1FlowScreen';
 import { HomeScreen } from './features/home/HomeScreen';
 import { useOnlineStatus, useServiceWorker } from './pwa/registerSw';
 import { clearAllData, listAllDrafts, listAttempts, listReviewQueue } from './storage/db';
@@ -84,7 +84,13 @@ export const App: React.FC = () => {
           aria-label="Ana ekrana dön: Briç Karar Laboratuvarı"
         >
           <span className="brand-mark" aria-hidden="true">
-            <SuitIcon suit="S" size={22} className="brand-spade" />
+            <img
+              src="./icons/icon-192.png"
+              alt=""
+              className="brand-logo-img"
+              width={40}
+              height={40}
+            />
           </span>
           <span className="brand-text">
             <span className="brand-title">Briç Karar Laboratuvarı</span>
@@ -114,16 +120,25 @@ export const App: React.FC = () => {
       ) : null}
 
       {activePkg ? (
-        <ChallengeScreen
-          deal={activePkg.deal}
-          profile={activePkg.profile}
-          puzzle={activePkg.puzzle}
-          puzzleKey={getPackageKey(activePkg)}
-          nextScenarioLabel={nextPkg ? `Sonraki: ${nextPkg.puzzle.code} →` : undefined}
-          onNextScenario={nextPkg ? () => openScenario(nextPkg.puzzle.code) : undefined}
-          onGoHome={goHome}
-          onDataChanged={refreshSummary}
-        />
+        activePkg.puzzle.code === 'G1' ? (
+          <G1FlowScreen
+            nextScenarioLabel={nextPkg ? `Sonraki: ${nextPkg.puzzle.code} →` : undefined}
+            onNextScenario={nextPkg ? () => openScenario(nextPkg.puzzle.code) : undefined}
+            onGoHome={goHome}
+            onDataChanged={refreshSummary}
+          />
+        ) : (
+          <ChallengeScreen
+            deal={activePkg.deal}
+            profile={activePkg.profile}
+            puzzle={activePkg.puzzle}
+            puzzleKey={getPackageKey(activePkg)}
+            nextScenarioLabel={nextPkg ? `Sonraki: ${nextPkg.puzzle.code} →` : undefined}
+            onNextScenario={nextPkg ? () => openScenario(nextPkg.puzzle.code) : undefined}
+            onGoHome={goHome}
+            onDataChanged={refreshSummary}
+          />
+        )
       ) : (
         <HomeScreen
           drafts={drafts}

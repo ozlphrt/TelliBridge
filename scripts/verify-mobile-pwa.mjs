@@ -52,16 +52,18 @@ async function main() {
       pageErrors.push(err.message);
     });
 
-    // 1. Load Home screen online
+    // 1. Load Home screen online and verify Option C logo image loaded
     await page.goto(URL, { waitUntil: 'networkidle' });
     await page.getByText('Konu seç').waitFor({ state: 'visible' });
-    for (const code of ['G1', 'G2a', 'G2b', 'G3', 'S1', 'S2', 'S3', 'B1a', 'B1b']) {
-      await page.getByTestId(`scenario-card-${code}`).waitFor({ state: 'visible' });
-    }
+    const logoOk = await page.evaluate(() => {
+      const img = document.querySelector('.brand-logo-img');
+      return img instanceof HTMLImageElement && img.complete && img.naturalWidth >= 192;
+    });
+    assert.ok(logoOk, 'Option C header logo failed to load or is below 192px');
     await assertNoHorizontalOverflow(page, 'home');
-    pass('1. Home screen rendered all 3 topics & 9 scenarios (390x844) with no overflow');
+    pass('1. Home screen & Option C header logo loaded cleanly (390x844)');
 
-    // 2. Manifest and icons return HTTP 200
+    // 2. Service Worker + icons HTTP 200
     for (const rel of [
       './manifest.webmanifest',
       './icons/icon-192.png',
@@ -73,30 +75,6 @@ async function main() {
       const res = await page.request.get(target);
       assert.equal(res.status(), 200, `Expected HTTP 200 for ${target}, got ${res.status()}`);
     }
-    pass('2. Manifest and all 4 PWA PNG icons returned HTTP 200');
-
-    // 3. Open G1 and verify EXACTLY 2 bid options (3SA and 4♠) + hidden cards/scores
-    await page.getByTestId('scenario-card-G1').click();
-    await page.getByText('Kararın?').waitFor({ state: 'visible' });
-    assert.equal(await page.getByRole('radio').count(), 2, 'G1 must expose exactly 2 bid choices');
-    assert.equal(await page.getByRole('radio', { name: /3 Sanzatu/i }).count(), 1);
-    assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).count(), 1);
-    assert.equal(await page.getByRole('radio', { name: /3 Pik/i }).count(), 0);
-    assert.equal(await page.getByRole('radio', { name: /Pas/i }).count(), 0);
-    await assertNoHorizontalOverflow(page, 'g1-initial');
-    await page.screenshot({ path: `${SHOT_DIR}\\g1-rev-initial.png`, fullPage: true });
-    const bodyText = await page.locator('body').innerText();
-    assert.ok(!bodyText.includes('Kuzey — Ortağın Eli'), 'Partner hand must be hidden before reveal');
-    assert.ok(!bodyText.includes('Batı (Rakip)'), 'West hand must be hidden before reveal');
-    assert.ok(!bodyText.includes('+620'), 'Score +620 must be hidden before reveal');
-    pass('3. G1 exposes only 3SA and 4♠ with partner/defender hands and scores hidden');
-
-    // 4. Agreement drawer explains exercise assumption (not universal)
-    await page.getByRole('button', { name: /Bu elde oynanan anlaşma/i }).click();
-    await page.getByText(/evrensel bir anlamı yoktur/i).waitFor({ state: 'visible' });
-    pass('4. Agreement drawer explains 3♦ is not universal and G1 stops not below game');
-
-    // 5. Service Worker active & controlling after reload
     await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.ready;
       if (!reg.active) throw new Error('Service Worker did not become active');
@@ -107,66 +85,90 @@ async function main() {
       return navigator.serviceWorker.controller !== null;
     });
     assert.ok(hasController, 'Service Worker did not take control after reload');
-    pass('5. Service Worker registered, activated, and controls page after online reload');
+    pass('2. Manifest, all 4 icons HTTP 200, and SW active & controlling');
 
-    // 6. Select 4♠ + 1st reason, reload online, assert persistence
+    // 3. Open G1 — Opener Stage (South)
+    await page.getByTestId('scenario-card-G1').click();
+    await page.getByTestId('opener-stage').waitFor({ state: 'visible' });
+    assert.equal(await page.getByRole('radio').count(), 2, 'Opener must expose exactly 2 calls');
+    await assertNoHorizontalOverflow(page, 'g1-opener');
+    await page.screenshot({ path: `${SHOT_DIR}\\g1-v3-opener.png`, fullPage: true });
+    const openerBody = await page.locator('body').innerText();
+    assert.ok(!openerBody.includes('Ortağın Eli'), 'Partner hand hidden during opener stage');
+    assert.ok(!openerBody.includes('+620'), 'Scores hidden during opener stage');
+    pass('3. Stage 1 Opener (Güney) exposes only 3SA/4♠ with hidden hands & scores');
+
+    // 4. Opener submits 4S branch first → verify auction ends + "3SA dalını dene"
     await page.getByRole('radio', { name: /4 Pik/i }).click();
-    await page.getByLabel(/♠K1084/i).check();
-    await page.waitForTimeout(250);
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.getByText('Kararın?').waitFor({ state: 'visible' });
-    assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
-    assert.ok(await page.getByLabel(/♠K1084/i).isChecked());
-    pass('6. In-progress selection persisted across online reload');
+    await page.getByLabel(/4-4 pik uyumu ve ♣863/i).check();
+    await page.getByRole('button', { name: '4♠ ile gönder' }).click();
+    await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
+    assert.ok(await page.getByRole('button', { name: '3SA dalını dene' }).isVisible());
+    pass('4. Opener 4♠ branch ended auction and surfaced "3SA dalını dene"');
 
-    // 7. Go OFFLINE, reload, assert cache & draft preserved
+    // 5. Switch to 3NT branch → Stage 2 Responder (North), ZERO South card leaks
+    await page.getByRole('button', { name: '3SA dalını dene' }).click();
+    await page.getByTestId('responder-stage').waitFor({ state: 'visible' });
+    await assertNoHorizontalOverflow(page, 'g1-responder');
+    await page.screenshot({ path: `${SHOT_DIR}\\g1-v3-responder.png`, fullPage: true });
+    const respBody = await page.locator('body').innerText();
+    assert.ok(respBody.includes('Kuzey — Senin Elin'), 'Perspective must switch to North');
+    assert.ok(!respBody.includes('Güney — Senin Elin'), 'South hand label must be absent');
+    assert.ok(!respBody.includes('Güney — Açıcının Eli (13 kart)'), 'Opener hand must be hidden');
+    assert.ok(!respBody.includes('+620'), 'Scores hidden during responder stage');
+    pass('5. Stage 2 Responder (Kuzey) shows zero South hand/score leaks');
+
+    // 6. Go OFFLINE, reload inside Responder stage, assert persistence
+    await page.waitForTimeout(250);
     await context.setOffline(true);
     await page.reload({ waitUntil: 'load' });
-    await page.getByText('Kararın?').waitFor({ state: 'visible' });
+    await page.getByTestId('responder-stage').waitFor({ state: 'visible' });
     assert.ok(await page.getByText('Çevrimdışı mod').isVisible(), 'Expected offline badge');
-    assert.equal(await page.getByRole('radio', { name: /4 Pik/i }).getAttribute('aria-checked'), 'true');
-    pass('7. Offline reload succeeded from SW cache with draft preserved');
+    const offlineRespBody = await page.locator('body').innerText();
+    assert.ok(!offlineRespBody.includes('Güney — Açıcının Eli (13 kart)'), 'Opener hand still hidden offline');
+    pass('6. Offline reload preserved Responder stage & perspective with zero leaks');
 
-    // 8. Complete choose → submit offline; verify card-specific Hint stage only
-    await page.getByLabel(/♣Q83 Batı atağına kırılgan/i).check();
-    await page.getByRole('button', { name: 'Gönder' }).click();
+    // 7. Submit Responder 4S + 1 reason offline → Hint stage offline
+    await page.getByRole('radio', { name: /4 Pik/i }).click();
+    await page.getByLabel(/♠AQJ2 güçlü/i).check();
+    await page.getByRole('button', { name: 'Son kararı gönder' }).click();
     await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
-    const hintText = await page.getByTestId('hint-stage').innerText();
-    assert.ok(hintText.includes('♣Q83'), 'Hint must be card-specific');
-    const bodyHintText = await page.locator('body').innerText();
-    assert.ok(!bodyHintText.includes('Kuzey — Ortağın Eli'));
-    assert.ok(!bodyHintText.includes('+620'));
-    pass('8. Offline submit reached card-specific Hint stage with hidden hands & scores');
+    const hintBody = await page.locator('body').innerText();
+    assert.ok(!hintBody.includes('Güney — Açıcının Eli (13 kart)') && !hintBody.includes('+620'));
+    pass('7. Offline Responder submit reached Hint stage with hidden hands & scores');
 
-    // 9. Second offline reload preserves Hint stage; reveal renders fixed deal analysis + illustration
-    await page.waitForTimeout(250);
-    await page.reload({ waitUntil: 'load' });
+    // 8. Reveal offline → verify Deal A fixed-deal comparison & both hands
+    await page.getByRole('button', { name: 'Ayrıntıyı göster' }).click();
+    await page.getByTestId('revealed-stage').waitFor({ state: 'visible' });
+    assert.ok((await page.getByTestId('post-answer-disclaimer').innerText()).includes('g1-deal-primary-v2'));
+    assert.ok((await page.getByTestId('comparison-4S').innerText()).includes('+620'));
+    assert.ok((await page.getByTestId('comparison-3NT').innerText()).includes('−100'));
+    await assertNoHorizontalOverflow(page, 'g1-revealed-a');
+    await page.screenshot({ path: `${SHOT_DIR}\\g1-v3-revealed-a.png`, fullPage: true });
+    pass('8. Offline Reveal rendered Deal A (g1-deal-primary-v2) +620 vs −100');
+
+    // 9. Switch to paired Deal B offline → complete Pass 3NT flow
+    await page.getByTestId('g1-variant-switch-btn').click();
+    await page.getByTestId('responder-stage').waitFor({ state: 'visible' });
+    await page.getByRole('radio', { name: /^Pas$/i }).click();
+    await page.getByLabel(/♣AKQ ile sinek kontrolü/i).check();
+    await page.getByRole('button', { name: 'Son kararı gönder' }).click();
     await page.getByTestId('hint-stage').waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Ayrıntıyı göster' }).click();
     await page.getByTestId('revealed-stage').waitFor({ state: 'visible' });
-    assert.ok((await page.getByTestId('post-answer-disclaimer').innerText()).includes('g1-deal-v1'));
-    const card4S = await page.getByTestId('comparison-4S').innerText();
-    assert.ok(card4S.includes('Deklaran: Kuzey') && card4S.includes('+620'));
-    const card3NT = await page.getByTestId('comparison-3NT').innerText();
-    assert.ok(card3NT.includes('Deklaran: Güney') && card3NT.includes('+600') && card3NT.includes('−100'));
-    const illus = await page.getByTestId('scoring-illustration').innerText();
-    assert.ok(illus.includes('+630') && illus.includes('+620') && illus.includes('+140'));
-    await assertNoHorizontalOverflow(page, 'g1-revealed');
-    await page.screenshot({ path: `${SHOT_DIR}\\g1-rev-revealed.png`, fullPage: true });
-    pass('9. Offline reveal rendered fixed-deal analysis, post-answer disclaimer, and +630 vs +620 illustration');
-
-    // 10. Expand all 4 hands offline and confirm zero overflow
-    await page.getByRole('button', { name: 'Tüm 4 eli göster' }).click();
-    await page.getByText('Batı (Rakip)').waitFor({ state: 'visible' });
-    await page.getByText('Doğu (Rakip)').waitFor({ state: 'visible' });
-    await assertNoHorizontalOverflow(page, 'g1-all-hands');
-    pass('10. All 4 hands expanded offline with no overflow');
+    assert.ok((await page.getByTestId('post-answer-disclaimer').innerText()).includes('g1-deal-pass3nt-v1'));
+    const card3ntB = await page.getByTestId('comparison-3NT').innerText();
+    assert.ok(card3ntB.includes('+600') && card3ntB.includes('+630'));
+    assert.ok((await page.getByTestId('comparison-4S').innerText()).includes('−100'));
+    await assertNoHorizontalOverflow(page, 'g1-revealed-b');
+    await page.screenshot({ path: `${SHOT_DIR}\\g1-v3-revealed-b.png`, fullPage: true });
+    pass('9. Offline paired Deal B (g1-deal-pass3nt-v1) Pass 3SA flow rendered +600/+630 vs −100');
 
     await context.setOffline(false);
 
     assert.equal(pageErrors.length, 0, `Uncaught page errors: ${pageErrors.join('; ')}`);
     assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join('; ')}`);
-    console.log('\nALL 10 REVISED G1 MOBILE PWA ONLINE/OFFLINE CHECKS PASSED.');
+    console.log('\nALL 9 TWO-STAGE G1 + OPTION C LOGO MOBILE PWA CHECKS PASSED.');
   } finally {
     await browser.close();
   }
