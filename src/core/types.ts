@@ -85,14 +85,32 @@ export interface OutcomeLine {
 
 export interface ContractComparisonSpec {
   callCode: string;
+  dealId?: string;
   title: string;
   targetTricks: number;
   stoppersAndEntries: string;
   trumpAndShape: string;
+  ruffOrTrumpControl?: string;
   likelyLead: string;
   extraTrickPlan: string;
   riskSummary: string;
   outcomes: OutcomeLine[];
+}
+
+export interface ScoringIllustrationItem {
+  label: string;
+  level: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  strain: Strain;
+  declarer: Seat;
+  tricks: number;
+  note: string;
+}
+
+export interface ScoringIllustration {
+  title: string;
+  disclaimer: string;
+  items: ScoringIllustrationItem[];
+  rawScoreNote: string;
 }
 
 export interface CallRubricEntry {
@@ -100,6 +118,7 @@ export interface CallRubricEntry {
   grade: CallGrade;
   shortHint: string;
   summary: string;
+  reasoningFeedbackByGrade?: Partial<Record<ReasoningGrade, string>>;
 }
 
 export interface EvaluationResult {
@@ -140,6 +159,8 @@ export interface Puzzle {
   continuationNote: string;
   whatWouldChange: string;
   comparisons: ContractComparisonSpec[];
+  postAnswerDisclaimer?: string;
+  scoringIllustration?: ScoringIllustration;
   matchpointNote: string;
   reviewAssumptionsForReviewer: string[];
   skillTags: string[];

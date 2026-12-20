@@ -74,6 +74,46 @@ describe('Duplicate ham skor ve matchpoints hesaplayıcı', () => {
     ).toThrow(/çarpan/i);
   });
 
+  it('G1 illüstrasyonu: 3SA+1 (+630) vs 4♠ tam (+620); yapılan 3♠ (+140) ham skorda −100’ü geçer', () => {
+    const ntPlus1 = calculateDuplicateScore({
+      level: 3,
+      strain: 'NT',
+      declarer: 'S',
+      vulnerability: 'NS',
+      multiplier: 1,
+      tricks: 10,
+    });
+    const s4Exact = calculateDuplicateScore({
+      level: 4,
+      strain: 'S',
+      declarer: 'N',
+      vulnerability: 'NS',
+      multiplier: 1,
+      tricks: 10,
+    });
+    const s3Exact = calculateDuplicateScore({
+      level: 3,
+      strain: 'S',
+      declarer: 'N',
+      vulnerability: 'NS',
+      multiplier: 1,
+      tricks: 9,
+    });
+    const ntDown1 = calculateDuplicateScore({
+      level: 3,
+      strain: 'NT',
+      declarer: 'S',
+      vulnerability: 'NS',
+      multiplier: 1,
+      tricks: 8,
+    });
+    expect(ntPlus1.nsScore).toBe(630);
+    expect(s4Exact.nsScore).toBe(620);
+    expect(s3Exact.nsScore).toBe(140);
+    expect(ntDown1.nsScore).toBe(-100);
+    expect(ntDown1.nsScore).toBeLessThan(s3Exact.nsScore);
+  });
+
   it('matchpoints yardımcı fonksiyonu eşitlik, tepe, dip ve yetersiz veri durumlarını doğru işler', () => {
     expect(calculateMatchpoints([600], 0)).toBeNull();
     expect(calculateMatchpoints([600, 600, 600], 1)).toBe(50);

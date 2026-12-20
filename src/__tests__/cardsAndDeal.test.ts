@@ -51,5 +51,18 @@ describe('Kart bütünlüğü ve tüm 9 senaryo paketi', () => {
   it('3♦ anlamı G1 profilinde evrensel değil, yalnızca G1 anlaşmasına özgü olarak açıklanır', () => {
     expect(G1_PROFILE.scopeNote).toMatch(/evrensel/i);
     expect(G1_PROFILE.scopeNote).toMatch(/3♦/);
+    expect(G1_PROFILE.scopeNote).toMatch(/zon altında durmayacak/i);
+  });
+
+  it('G1 yalnız 3NT ve 4S sunar; iki karşılaştırma dalı da aynı sabit deal ID kullanır', () => {
+    expect(G1_PUZZLE.allowedCalls).toEqual(['3NT', '4S']);
+    expect(G1_PUZZLE.allowedCalls).not.toContain('3S');
+    expect(G1_PUZZLE.allowedCalls).not.toContain('Pass');
+    expect(G1_PUZZLE.comparisons).toHaveLength(2);
+    for (const comp of G1_PUZZLE.comparisons) {
+      expect(comp.dealId).toBe(G1_DEAL.id);
+    }
+    expect(G1_PUZZLE.postAnswerDisclaimer).toMatch(/g1-deal-v1/);
+    expect(G1_PUZZLE.scoringIllustration).toBeDefined();
   });
 });

@@ -123,6 +123,12 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
         <div className="section-eyebrow">2. Çözüm Sonrası</div>
         <h2>Ortağın eli ve skorlar</h2>
 
+        {puzzle.postAnswerDisclaimer ? (
+          <div className="post-answer-banner" role="note" data-testid="post-answer-disclaimer">
+            <SuitText text={puzzle.postAnswerDisclaimer} />
+          </div>
+        ) : null}
+
         <HandDisplay
           title={`${SEAT_LABEL_TR[partner]} — Ortağın Eli (13 kart)`}
           cards={deal.hands[partner]}
@@ -192,15 +198,29 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
 
                 <dl className="comparison-dl">
                   <div>
-                    <dt>Keser / Geçiş</dt>
+                    <dt>Tehdit eden atak</dt>
                     <dd>
-                      <SuitText text={spec.stoppersAndEntries} />
+                      <SuitText text={spec.likelyLead} />
                     </dd>
                   </div>
                   <div>
-                    <dt>Koz / Plan</dt>
+                    <dt>Löve kaynağı</dt>
                     <dd>
                       <SuitText text={spec.extraTrickPlan} />
+                    </dd>
+                  </div>
+                  {spec.ruffOrTrumpControl ? (
+                    <div>
+                      <dt>Çaka / Koz kontrolü</dt>
+                      <dd>
+                        <SuitText text={spec.ruffOrTrumpControl} />
+                      </dd>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt>Keser / Geçiş</dt>
+                    <dd>
+                      <SuitText text={spec.stoppersAndEntries} />
                     </dd>
                   </div>
                   <div>
@@ -243,6 +263,45 @@ export const DetailedExplanation: React.FC<DetailedExplanationProps> = ({
             );
           })}
         </div>
+
+        {puzzle.scoringIllustration ? (
+          <section
+            className="illustration-box"
+            aria-label={puzzle.scoringIllustration.title}
+            data-testid="scoring-illustration"
+          >
+            <h3 className="illustration-title">{puzzle.scoringIllustration.title}</h3>
+            <p className="illustration-disclaimer">
+              <SuitText text={puzzle.scoringIllustration.disclaimer} />
+            </p>
+            <div className="illustration-rows">
+              {puzzle.scoringIllustration.items.map((item) => {
+                const res = calculateDuplicateScore({
+                  level: item.level,
+                  strain: item.strain,
+                  declarer: item.declarer,
+                  vulnerability: deal.vulnerability,
+                  multiplier: 1,
+                  tricks: item.tricks,
+                });
+                return (
+                  <div key={item.label} className="illustration-row">
+                    <div>
+                      <strong>{item.label}</strong>
+                      <span className="illustration-note">{item.note}</span>
+                    </div>
+                    <span className={`outcome-score ${res.nsScore >= 0 ? 'is-plus' : 'is-minus'}`}>
+                      {formatSignedScore(res.nsScore)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="illustration-raw-note">
+              <SuitText text={puzzle.scoringIllustration.rawScoreNote} />
+            </p>
+          </section>
+        ) : null}
 
         <p className="mp-honesty-note" role="note">
           {puzzle.matchpointNote}

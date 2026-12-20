@@ -77,6 +77,11 @@ export function evaluateDecision(
     reasoningFeedback = 'Bu çağrı önemli bir şansı veya güvenlik sınırını kaçırıyor.';
   }
 
+  const overrideFeedback = callEntry.reasoningFeedbackByGrade?.[reasoningGrade];
+  if (overrideFeedback) {
+    reasoningFeedback = overrideFeedback;
+  }
+
   return {
     chosenCall,
     selectedReasonIds: validIds,
